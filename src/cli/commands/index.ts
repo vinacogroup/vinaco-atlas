@@ -5,6 +5,7 @@ import { SymbolExtractor } from "../../parser/SymbolExtractor.js";
 import { GraphBuilder } from "../../graph/GraphBuilder.js";
 import { StorageManager } from "../../graph/storage/StorageManager.js";
 import { startMCPServer } from "../../mcp/server.js";
+export { initCommand } from './init.js';
 
 export async function analyzeCommand(path: string, options: any) {
   console.log(`🔍 Analyzing ${path}...`);

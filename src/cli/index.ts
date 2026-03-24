@@ -1,5 +1,5 @@
 import { Command } from 'commander';
-import { analyzeCommand, listCommand, statusCommand, mcpCommand } from './commands/index.js';
+import { analyzeCommand, listCommand, statusCommand, mcpCommand, initCommand } from './commands/index.js';
 
 const program = new Command();
 
@@ -29,5 +29,13 @@ program
   .command('mcp')
   .description('Start MCP server')
   .action(mcpCommand);
+
+program
+  .command('init')
+  .description('Initialize CodeAtlas workflow for AI provider')
+  .requiredOption('-p, --provider <provider>', 'Provider: cursor, opencode')
+  .option('--force', 'Overwrite existing rule files')
+  .option('--dry-run', 'Preview changes without writing')
+  .action((options) => initCommand({ provider: options.provider, force: options.force, dryRun: options.dryRun }));
 
 program.parse();

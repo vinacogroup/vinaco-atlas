@@ -61,6 +61,14 @@ code-atlas analyze /path/to/repo
 code-atlas list
 code-atlas status
 code-atlas mcp
+
+# Khởi tạo workflow cho AI provider (cursor, opencode)
+code-atlas init --provider cursor
+code-atlas init --provider opencode
+
+# Options
+code-atlas init --provider cursor --force   # ghi đè file rules có sẵn
+code-atlas init --provider cursor --dry-run  # xem trước không ghi
 ```
 
 ## Tích hợp MCP
@@ -77,6 +85,71 @@ Thêm vào config MCP:
   }
 }
 ```
+
+## Hướng dẫn dùng với Cursor
+
+### 1) Cấu hình MCP trong Cursor
+
+Thêm `code-atlas` vào cấu hình MCP của Cursor (như JSON ở trên).
+
+### 2) Index repo trước khi hỏi
+
+```bash
+code-atlas analyze /absolute/path/to/repo
+```
+
+### 3) Chạy MCP server
+
+```bash
+code-atlas mcp
+```
+
+### 4) Verify nhanh
+
+- Chạy `code-atlas list` để chắc repo đã được index.
+- Trong Cursor chat, yêu cầu agent dùng tool `list_repos` hoặc `query`.
+
+### 5) Workflow khuyến nghị trong Cursor
+
+1. Bắt đầu task bằng `auto_context` để lấy bức tranh tổng quan.
+2. Đào sâu bằng `query` + `context`.
+3. Trước khi sửa lớn, chạy `impact`.
+4. Khi review thay đổi, chạy `detect_changes`.
+
+## Câu lệnh / prompt mẫu (copy-paste)
+
+### CLI mẫu
+
+```bash
+# Index repo
+code-atlas analyze /Users/you/workspace/my-repo
+
+# Liệt kê repo đã index
+code-atlas list
+
+# Chạy MCP server
+code-atlas mcp
+```
+
+### Prompt mẫu trong Cursor (dùng MCP tools)
+
+- "Dùng `auto_context` với `sessionId: \"cursor-auth\"`, `focus: \"login error in AuthService\"`, `repo: \"/Users/you/workspace/my-repo\"`."
+- "Dùng `query` tìm `refresh token` trong repo trên, `limit: 10`, `sessionId: \"cursor-auth\"`."
+- "Dùng `context` cho symbol `AuthService.login` để lấy incoming/outgoing nodes."
+- "Dùng `impact` cho `AuthService.login` với `maxDepth: 3`."
+- "Dùng `detect_changes` để liệt kê phần code thay đổi và node bị ảnh hưởng."
+- "Dùng `rename` đổi `OldServiceName` thành `NewServiceName` và trả về danh sách vị trí bị tác động."
+
+### Playbook theo tình huống
+
+- **Debug bug production**
+  1) `auto_context` → 2) `query` → 3) `context` → 4) `impact`
+- **Làm feature mới**
+  1) `query` pattern cũ → 2) `auto_context` theo module → 3) `impact` trước khi merge
+- **Refactor an toàn**
+  1) `query` + `context` gom references → 2) `rename` → 3) `impact` validate downstream
+- **Onboard codebase mới**
+  1) `analyze` → 2) `query` theo domain (`auth`, `db`, `queue`, `api`) → 3) `auto_context` cho từng subsystem
 
 ## MCP tools
 

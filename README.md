@@ -72,6 +72,14 @@ code-atlas status
 
 # Start MCP server (stdio)
 code-atlas mcp
+
+# Initialize CodeAtlas workflow for AI provider (cursor, opencode)
+code-atlas init --provider cursor
+code-atlas init --provider opencode
+
+# Options
+code-atlas init --provider cursor --force   # overwrite existing rules
+code-atlas init --provider cursor --dry-run  # preview without writing
 ```
 
 ## MCP Integration
@@ -101,6 +109,42 @@ Add this server to your MCP config:
 | `rename` | Safe symbol rename support |
 | `cypher` | Run raw Cypher query |
 | `list_repos` | List indexed repositories |
+
+## Cursor Usage Guide
+
+### 1) Configure MCP in Cursor
+
+Add this in Cursor MCP config:
+
+```json
+{
+  "mcpServers": {
+    "code-atlas": {
+      "command": "code-atlas",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+### 2) Index the target repository
+
+```bash
+code-atlas analyze /absolute/path/to/repo
+```
+
+### 3) Verify repository is available
+
+```bash
+code-atlas list
+```
+
+### 4) Use from Cursor chat
+
+Ask Cursor to call CodeAtlas MCP tools directly, for example:
+- "Use `auto_context` with session `cursor-auth` and focus `auth token refresh flow`."
+- "Use `query` for `UserService` in this repo and show top 10 relevant symbols."
+- "Use `impact` for `AuthService.login` with maxDepth 3."
 
 ---
 
