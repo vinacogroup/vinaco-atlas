@@ -1,6 +1,18 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/schema.js';
+import { 
+  ListToolsRequestSchema,
+  CallToolRequestSchema 
+} from '@modelcontextprotocol/sdk/schema.js';
+import {
+  listReposTool,
+  queryTool,
+  contextTool,
+  impactTool,
+  detectChangesTool,
+  renameTool,
+  cypherTool
+} from './tools/index.js';
 
 const server = new Server({
   name: 'code-atlas',
@@ -98,6 +110,59 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     }
   ]
 }));
+
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  const { name, arguments: args } = request.params;
+
+  try {
+    let result;
+    
+    switch (name) {
+      case 'list_repos':
+        result = await listReposTool();
+        break;
+      case 'query':
+        result = await queryTool(args as any);
+        break;
+      case 'context':
+        result = await contextTool(args as any);
+        break;
+      case 'impact':
+        result = await impactTool(args as any);
+        break;
+      case 'detect_changes':
+        result = await detectChangesTool(args as any);
+        break;
+      case 'rename':
+        result = await renameTool(args as any);
+        break;
+      case 'cypher':
+        result = await cypherTool(args as any);
+        break;
+      default:
+        throw new Error(`Unknown tool: ${name}`);
+    }
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(result, null, 2)
+        }
+      ]
+    };
+  } catch (error) {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Error: ${error.message}`
+        }
+      ],
+      isError: true
+    };
+  }
+});
 
 const transport = new StdioServerTransport();
 await server.connect(transport);

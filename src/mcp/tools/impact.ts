@@ -1,0 +1,38 @@
+import { StorageManager } from '../../graph/storage/StorageManager.js';
+
+export async function impactTool(params: {
+  target: string;
+  direction?: string;
+  minConfidence?: number;
+  repo?: string;
+}) {
+  const storageManager = new StorageManager('~/.code-atlas/registry.json');
+  const storage = await storageManager.getStorage(params.repo || process.cwd());
+  
+  const direction = params.direction || 'upstream';
+  const minConfidence = params.minConfidence || 0.5;
+  
+  let query = '';
+  if (direction === 'upstream') {
+    query = `
+      MATCH path = (caller)-[r*1..3]->(s:Symbol {name: '${params.target}'})
+      WHERE all(rel in relationships(path) WHERE rel.confidence >= ${minConfidence})
+      RETURN caller, length(path) as depth, r
+    `;
+  } else {
+    query = `
+      MATCH path = (s:Symbol {name: '${params.target}'})-[r*1..3]->(target)
+      WHERE all(rel in relationships(path) WHERE rel.confidence >= ${minConfidence})
+      RETURN target, length(path) as depth, r
+    `;
+  }
+  
+  const result = await storage.query(query);
+  
+  return {
+    target: params.target,
+    direction,
+    affected: result.rows || [],
+    count: result.rows?.length || 0
+  };
+}
