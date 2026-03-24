@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { Command } from 'commander';
 import { analyzeCommand, listCommand, statusCommand, mcpCommand, initCommand } from './commands/index.js';
 

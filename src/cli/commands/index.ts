@@ -21,7 +21,7 @@ export async function analyzeCommand(path: string, options: any) {
   for (const filePath of filePaths) {
     try {
       const sourceCode = await fs.readFile(filePath, "utf-8");
-      const tree = parser.parse(sourceCode);
+      const tree = parser.parse(sourceCode, filePath);
 
       const symbols = extractor.extractSymbols(tree, filePath);
       const imports = extractor.extractImports(tree, filePath);
