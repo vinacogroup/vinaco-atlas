@@ -12,41 +12,143 @@ CodeAtlas is a code intelligence engine that builds knowledge graphs from codeba
 - ⚡ **Incremental Indexing** - Git-diff based, only re-index changed files
 - 🔗 **Cross-Repo Awareness** - Query across multiple repositories
 - 🤖 **MCP Integration** - Works with Claude Code, Cursor, OpenCode
-
-## Status
-
-🚧 **Under Development** - Phase 1 (MVP) in progress
+- 💾 **Query Caching** - 5-minute TTL cache for fast repeated queries
+- 🔄 **Connection Pooling** - Efficient KuzuDB connection management
 
 ## Quick Start
 
 ```bash
-# Install dependencies
-npm install
-
-# Build
-npm run build
+# Install
+npm install -g code-atlas
 
 # Index your repo
-code-atlas analyze /path/to/repo
+cd /path/to/your/repo
+code-atlas analyze
 
 # Start MCP server
 code-atlas mcp
 ```
 
+## Installation
+
+### From npm
+
+```bash
+npm install -g code-atlas
+```
+
+### From source
+
+```bash
+git clone https://github.com/vinaco/code-atlas.git
+cd code-atlas
+npm install
+npm run build
+npm link
+```
+
+## Usage
+
+### CLI Commands
+
+```bash
+# Analyze and index a repository
+code-atlas analyze /path/to/repo
+
+# List indexed repositories
+code-atlas list
+
+# Start MCP server
+code-atlas mcp
+
+# Query symbols
+code-atlas query "functionName"
+
+# Get context around a symbol
+code-atlas context "SymbolName"
+```
+
+### MCP Integration
+
+Add to your MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "code-atlas": {
+      "command": "code-atlas",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+#### Available MCP Tools
+
+| Tool | Description |
+|------|-------------|
+| `query` | Search symbols by name with intent-aware ranking |
+| `context` | Get symbol context with related nodes |
+| `auto_context` | Proactive context retrieval based on intent |
+| `impact` | Analyze change impact |
+| `detect_changes` | Detect changes since last index |
+| `cypher` | Execute custom Cypher queries |
+| `list_repos` | List indexed repositories |
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        CLI / MCP                            │
+├─────────────────────────────────────────────────────────────┤
+│  Query Engine    │  Intent Detector  │  Session Memory     │
+│  (Hybrid + Rank) │  (4 intents)      │  (recency/session) │
+├─────────────────────────────────────────────────────────────┤
+│            Context Compression (3 levels)                    │
+├─────────────────────────────────────────────────────────────┤
+│                   KuzuDB Storage                           │
+├─────────────────────────────────────────────────────────────┤
+│              TreeSitter Parser + LLM Indexer                │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## Intent Detection
+
+CodeAtlas automatically classifies queries into 4 intent types:
+
+| Intent | Keywords | Strategy |
+|--------|----------|----------|
+| `DEBUG` | bug, error, fix, crash | Deep traversal, include tests |
+| `FEATURE_DEVELOPMENT` | add, create, implement | Breadth-first, priority imports |
+| `REFACTOR` | refactor, rename, move | Include tests, track dependencies |
+| `EXPLORATION` | what is, how does | Shallow traversal, focus imports |
+
+## Smart Ranking
+
+Results are ranked using 5 factors:
+
+1. **Confidence** (30%) - Symbol signature quality
+2. **Semantic Similarity** (20%) - Name/keyword matching
+3. **Recency** (10%) - Recently accessed in session
+4. **Centrality** (20%) - Graph importance (degree)
+5. **Session Relevance** (20%) - Query history correlation
+
+## Configuration
+
+```json
+{
+  "registry": "~/.code-atlas/registry.json",
+  "graphDir": "~/.code-atlas/graph",
+  "cacheTtl": 300000,
+  "maxConnections": 5
+}
+```
+
 ## Documentation
 
-- [Design Specification](docs/superpowers/specs/2026-03-24-code-atlas-design.md)
-- [Implementation Plan](plans/2026-03-24-code-atlas-implementation/plan.md)
-- [Brainstorming Session](docs/brainstorming-session-2026-03-24.md)
-
-## Comparison with GitNexus
-
-| Feature | GitNexus | CodeAtlas |
-|---------|----------|-----------|
-| Summaries | ❌ | ✅ Pre-computed via LLM |
-| Auto context | Basic | ✅ Intent-aware + Session memory |
-| Incremental indexing | ❌ | ✅ Git-diff based |
-| Model routing | Fixed | ✅ Task-aware via 9Router |
+- [Architecture](docs/architecture.md)
+- [MCP Integration](docs/mcp-integration.md)
+- [API Reference](docs/api-reference.md)
 
 ## License
 
