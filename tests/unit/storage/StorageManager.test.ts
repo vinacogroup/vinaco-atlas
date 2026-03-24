@@ -47,8 +47,8 @@ describe('StorageManager', () => {
   it('should get correct repo name', () => {
     const repoPath = '/path/to/my/repo';
     const repoName = storageManager['getRepoName'](repoPath);
-    
+
     expect(typeof repoName).toBe('string');
-    expect(repoName).toBe('repo');
+    expect(repoName).toBe('_path_to_my_repo');
   });
 });

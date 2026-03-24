@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { TreeSitterParser } from '../../../src/parser/TreeSitterParser.js';
-import { SymbolExtractor } from '../../../src/parser/SymbolExtractor.js';
-import { GraphBuilder } from '../../../src/graph/GraphBuilder.js';
+import { TreeSitterParser } from '../../src/parser/TreeSitterParser.js';
+import { SymbolExtractor } from '../../src/parser/SymbolExtractor.js';
+import { GraphBuilder } from '../../src/graph/GraphBuilder.js';
 
 describe('Integration Tests', () => {
   describe('Parser -> SymbolExtractor -> GraphBuilder', () => {
