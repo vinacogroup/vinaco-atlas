@@ -1,8 +1,9 @@
-import { FileWalker } from "../../parser/FileWalker";
-import { TreeSitterParser } from "../../parser/TreeSitterParser";
-import { SymbolExtractor } from "../../parser/SymbolExtractor";
-import { GraphBuilder } from "../../graph/GraphBuilder";
-import { StorageManager } from "../../graph/storage/StorageManager";
+import * as fs from "fs/promises";
+import { FileWalker } from "../../parser/FileWalker.js";
+import { TreeSitterParser } from "../../parser/TreeSitterParser.js";
+import { SymbolExtractor } from "../../parser/SymbolExtractor.js";
+import { GraphBuilder } from "../../graph/GraphBuilder.js";
+import { StorageManager } from "../../graph/storage/StorageManager.js";
 
 export async function analyzeCommand(path: string, options: any) {
   console.log(`🔍 Analyzing ${path}...`);
@@ -17,7 +18,7 @@ export async function analyzeCommand(path: string, options: any) {
 
   for (const filePath of filePaths) {
     try {
-      const sourceCode = await Bun.file(filePath).text();
+      const sourceCode = await fs.readFile(filePath, "utf-8");
       const tree = parser.parse(sourceCode);
 
       const symbols = extractor.extractSymbols(tree, filePath);
@@ -30,7 +31,7 @@ export async function analyzeCommand(path: string, options: any) {
         imports,
         exports,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.warn(`⚠️  Failed to parse ${filePath}: ${error.message}`);
     }
   }
@@ -52,8 +53,17 @@ export async function analyzeCommand(path: string, options: any) {
 }
 
 export async function listCommand() {
-  console.log("📋 Indexed repositories:");
-  console.log("(Not implemented yet)");
+  const storageManager = new StorageManager("~/.code-atlas/registry.json");
+  const repos = await storageManager.listRepos();
+  
+  console.log('📋 Indexed repositories:');
+  if (repos.length === 0) {
+    console.log('No repositories indexed yet.');
+  } else {
+    for (const repo of repos) {
+      console.log(`- ${repo.name} (${repo.symbolCount} symbols, ${repo.fileCount} files)`);
+    }
+  }
 }
 
 export async function statusCommand() {
@@ -63,5 +73,5 @@ export async function statusCommand() {
 
 export async function mcpCommand() {
   console.log("🚀 Starting MCP server...");
-  console.log("(Not implemented yet)");
+  console.log("MCP server functionality will be implemented in Phase 2.");
 }

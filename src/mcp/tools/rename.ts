@@ -1,4 +1,5 @@
 import { StorageManager } from '../../graph/storage/StorageManager.js';
+import { escapeCypherString } from '../../utils/cypher-utils.js';
 
 export async function renameTool(params: {
   oldName: string;
@@ -9,8 +10,10 @@ export async function renameTool(params: {
   const storageManager = new StorageManager('~/.code-atlas/registry.json');
   const storage = await storageManager.getStorage(params.repo || process.cwd());
   
+  const safeOldName = escapeCypherString(params.oldName);
+  
   const symbolResult = await storage.query(`
-    MATCH (s:Symbol {name: '${params.oldName}'})
+    MATCH (s:Symbol {name: '${safeOldName}'})
     RETURN s
   `);
   
@@ -22,7 +25,7 @@ export async function renameTool(params: {
   }
   
   const referencesResult = await storage.query(`
-    MATCH (caller)-[r]->(s:Symbol {name: '${params.oldName}'})
+    MATCH (caller)-[r]->(s:Symbol {name: '${safeOldName}'})
     RETURN DISTINCT caller.filePath as filePath
   `);
   

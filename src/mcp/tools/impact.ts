@@ -1,4 +1,5 @@
 import { StorageManager } from '../../graph/storage/StorageManager.js';
+import { escapeCypherString } from '../../utils/cypher-utils.js';
 
 export async function impactTool(params: {
   target: string;
@@ -10,18 +11,19 @@ export async function impactTool(params: {
   const storage = await storageManager.getStorage(params.repo || process.cwd());
   
   const direction = params.direction || 'upstream';
-  const minConfidence = params.minConfidence || 0.5;
+  const minConfidence = Math.max(0, Math.min(1, params.minConfidence || 0.5));
+  const safeTarget = escapeCypherString(params.target);
   
   let query = '';
   if (direction === 'upstream') {
     query = `
-      MATCH path = (caller)-[r*1..3]->(s:Symbol {name: '${params.target}'})
+      MATCH path = (caller)-[r*1..3]->(s:Symbol {name: '${safeTarget}'})
       WHERE all(rel in relationships(path) WHERE rel.confidence >= ${minConfidence})
       RETURN caller, length(path) as depth, r
     `;
   } else {
     query = `
-      MATCH path = (s:Symbol {name: '${params.target}'})-[r*1..3]->(target)
+      MATCH path = (s:Symbol {name: '${safeTarget}'})-[r*1..3]->(target)
       WHERE all(rel in relationships(path) WHERE rel.confidence >= ${minConfidence})
       RETURN target, length(path) as depth, r
     `;

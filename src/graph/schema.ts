@@ -1,6 +1,6 @@
 export interface Node {
   id: string;
-  type: 'File' | 'Function' | 'Class' | 'Module' | 'Interface';
+  type: 'File' | 'Function' | 'Class' | 'Module' | 'Interface' | 'Variable';
   name: string;
   filePath?: string;
   lineStart?: number;
