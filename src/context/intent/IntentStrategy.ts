@@ -3,7 +3,7 @@ import { Intent } from './IntentDetector.js';
 export interface RetrievalStrategy {
   maxDepth: number;
   includeTests: boolean;
-  priorityEdges: Array<'CALLS' | 'IMPORTS' | 'EXTENDS' | 'IMPLEMENTS' | 'CONTAINS'>;
+  priorityEdges: Array<'CALLS' | 'IMPORTS' | 'EXTENDS' | 'IMPLEMENTS' | 'CONTAINS_REL'>;
   expansionMode: 'breadth' | 'depth';
 }
 
@@ -36,7 +36,7 @@ export class IntentStrategy {
         return {
           maxDepth: 1,
           includeTests: false,
-          priorityEdges: ['CONTAINS', 'IMPORTS'],
+          priorityEdges: ['CONTAINS_REL', 'IMPORTS'],
           expansionMode: 'breadth',
         };
     }

@@ -82,6 +82,5 @@ export async function statusCommand() {
 }
 
 export async function mcpCommand() {
-  console.log('🚀 Starting MCP server...');
   await startMCPServer();
 }

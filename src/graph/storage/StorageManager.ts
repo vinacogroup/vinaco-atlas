@@ -18,7 +18,7 @@ export class StorageManager {
   private registryPath: string;
 
   constructor(registryPath: string) {
-    this.registryPath = registryPath;
+    this.registryPath = registryPath.replace(/^~/, os.homedir());
   }
 
   async getStorage(repoPath: string): Promise<KuzuDBStorage> {
@@ -98,7 +98,7 @@ export class StorageManager {
 
   private getStoragePath(repoPath: string): string {
     const repoName = this.getRepoName(repoPath);
-    return `${os.homedir()}/.code-atlas/graph/${repoName}`;
+    return path.join(os.homedir(), '.code-atlas', 'graph', repoName);
   }
 
   private getRepoName(repoPath: string): string {

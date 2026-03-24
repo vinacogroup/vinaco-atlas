@@ -163,9 +163,17 @@ export class KuzuDBStorage {
     }
   }
 
-  async query(cypher: string) {
+  async query(cypher: string): Promise<{ rows: any[] }> {
     try {
-      return await this.conn.query(cypher);
+      const result = await this.conn.query(cypher);
+      const rows: any[] = [];
+      
+      while (result.hasNext()) {
+        const row = await result.getNext();
+        rows.push(row);
+      }
+      
+      return { rows };
     } catch (error: any) {
       throw new Error(`Query failed: ${error.message}`);
     }

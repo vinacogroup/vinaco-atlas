@@ -82,19 +82,23 @@ export class HybridQueryEngine {
       for (const current of frontier) {
         const safeId = escapeCypherString(current.id);
         for (const edgeType of edgeTypes) {
-          const rows = await storage.query(`
-            MATCH (a:Symbol {id: '${safeId}'})-[:${edgeType}]->(b:Symbol)
-            RETURN b
-            LIMIT 20
-          `);
+          try {
+            const rows = await storage.query(`
+              MATCH (a:Symbol {id: '${safeId}'})-[r:${edgeType}]->(b:Symbol)
+              RETURN b
+              LIMIT 20
+            `);
 
-          const neighbors = this.mapRowsToNodes((rows.rows || []).map((r: any) => r.b || r));
-          for (const neighbor of neighbors) {
-            if (!visited.has(neighbor.id)) {
-              visited.add(neighbor.id);
-              collected.push(neighbor);
-              next.push(neighbor);
+            const neighbors = this.mapRowsToNodes((rows.rows || []).map((r: any) => r.b || r));
+            for (const neighbor of neighbors) {
+              if (!visited.has(neighbor.id)) {
+                visited.add(neighbor.id);
+                collected.push(neighbor);
+                next.push(neighbor);
+              }
             }
+          } catch {
+            // No relationships found, continue to next edge type
           }
         }
       }
