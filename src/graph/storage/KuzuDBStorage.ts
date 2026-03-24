@@ -1,4 +1,5 @@
-import { Graph, Node, Edge } from '../graph/schema.js';
+import { Graph, Node, Edge } from "../schema.js";
+import kuzu from "kuzu";
 
 export class KuzuDBStorage {
   private dbPath: string;
@@ -10,7 +11,6 @@ export class KuzuDBStorage {
   }
 
   async initialize() {
-    const kuzu = await import('kuzu');
     this.db = new kuzu.Database(this.dbPath);
     this.conn = new kuzu.Connection(this.db);
 
@@ -97,7 +97,7 @@ export class KuzuDBStorage {
   }
 
   async insertNode(node: Node) {
-    if (node.type === 'File') {
+    if (node.type === "File") {
       await this.conn.query(`
         CREATE (f:File {
           id: '${node.id}',
@@ -115,7 +115,7 @@ export class KuzuDBStorage {
           filePath: '${node.filePath}',
           lineStart: ${node.lineStart || 0},
           lineEnd: ${node.lineEnd || 0},
-          signature: '${this.escapeString(node.signature || '')}',
+          signature: '${this.escapeString(node.signature || "")}',
           createdAt: ${node.createdAt},
           updatedAt: ${node.updatedAt}
         })
@@ -149,6 +149,6 @@ export class KuzuDBStorage {
   }
 
   private escapeString(str: string): string {
-    return str.replace(/'/g, "\\'").replace(/\n/g, '\\n');
+    return str.replace(/'/g, "\\'").replace(/\n/g, "\\n");
   }
 }

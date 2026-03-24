@@ -1,0 +1,5 @@
+allowBuilds:
+  esbuild: true
+  kuzu: true
+  tree-sitter: true
+  tree-sitter-typescript: true
