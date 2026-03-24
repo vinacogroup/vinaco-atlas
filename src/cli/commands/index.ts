@@ -21,17 +21,25 @@ export async function analyzeCommand(path: string, options: any) {
   for (const filePath of filePaths) {
     try {
       const sourceCode = await fs.readFile(filePath, "utf-8");
-      const tree = parser.parse(sourceCode, filePath);
+      const trees = parser.parseMultiple(sourceCode, filePath);
+      
+      if (trees.length === 0) continue;
 
-      const symbols = extractor.extractSymbols(tree, filePath);
-      const imports = extractor.extractImports(tree, filePath);
-      const exports = extractor.extractExports(tree, filePath);
+      let allSymbols: any[] = [];
+      let allImports: any[] = [];
+      let allExports: any[] = [];
+
+      for (const tree of trees) {
+        allSymbols = allSymbols.concat(extractor.extractSymbols(tree, filePath));
+        allImports = allImports.concat(extractor.extractImports(tree, filePath));
+        allExports = allExports.concat(extractor.extractExports(tree, filePath));
+      }
 
       parsedFiles.push({
         filePath,
-        symbols,
-        imports,
-        exports,
+        symbols: allSymbols,
+        imports: allImports,
+        exports: allExports,
       });
     } catch (error: any) {
       console.warn(`⚠️  Failed to parse ${filePath}: ${error.message}`);
