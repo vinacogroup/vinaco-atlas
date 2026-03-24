@@ -4,6 +4,7 @@ import { TreeSitterParser } from "../../parser/TreeSitterParser.js";
 import { SymbolExtractor } from "../../parser/SymbolExtractor.js";
 import { GraphBuilder } from "../../graph/GraphBuilder.js";
 import { StorageManager } from "../../graph/storage/StorageManager.js";
+import { startMCPServer } from "../../mcp/server.js";
 
 export async function analyzeCommand(path: string, options: any) {
   console.log(`🔍 Analyzing ${path}...`);
@@ -72,6 +73,6 @@ export async function statusCommand() {
 }
 
 export async function mcpCommand() {
-  console.log("🚀 Starting MCP server...");
-  console.log("MCP server functionality will be implemented in Phase 2.");
+  console.log('🚀 Starting MCP server...');
+  await startMCPServer();
 }

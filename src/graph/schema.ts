@@ -10,10 +10,12 @@ export interface Node {
   updatedAt: number;
 }
 
+export type EdgeType = 'IMPORTS' | 'CALLS' | 'EXTENDS' | 'IMPLEMENTS' | 'CONTAINS' | 'CONTAINS_REL';
+
 export interface Edge {
   srcId: string;
   tgtId: string;
-  type: 'IMPORTS' | 'CALLS' | 'EXTENDS' | 'IMPLEMENTS' | 'CONTAINS';
+  type: EdgeType;
   confidence: number;
   line?: number;
   createdAt: number;

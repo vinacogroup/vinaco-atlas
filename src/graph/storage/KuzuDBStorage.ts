@@ -1,4 +1,4 @@
-import { Graph, Node, Edge } from '../schema.js';
+import { Graph, Node, Edge, EdgeType } from '../schema.js';
 
 export class KuzuDBStorage {
   private dbPath: string;
@@ -24,75 +24,27 @@ export class KuzuDBStorage {
   }
 
   private async createSchema() {
-    try {
-      await this.conn.query(`
-        CREATE NODE TABLE IF NOT EXISTS File(
-          id STRING,
-          path STRING,
-          createdAt INT64,
-          updatedAt INT64,
-          PRIMARY KEY(id)
-        )
-      `);
+    const nodeTables = [
+      `CREATE NODE TABLE File(id STRING, path STRING, createdAt INT64, updatedAt INT64, PRIMARY KEY(id))`,
+      `CREATE NODE TABLE Symbol(id STRING, type STRING, name STRING, filePath STRING, lineStart INT64, lineEnd INT64, signature STRING, createdAt INT64, updatedAt INT64, PRIMARY KEY(id))`,
+    ];
 
-      await this.conn.query(`
-        CREATE NODE TABLE IF NOT EXISTS Symbol(
-          id STRING,
-          type STRING,
-          name STRING,
-          filePath STRING,
-          lineStart INT64,
-          lineEnd INT64,
-          signature STRING,
-          createdAt INT64,
-          updatedAt INT64,
-          PRIMARY KEY(id)
-        )
-      `);
+    const relTables = [
+      `CREATE REL TABLE IMPORTS(FROM Symbol TO Symbol, confidence DOUBLE, line INT64, createdAt INT64)`,
+      `CREATE REL TABLE CALLS(FROM Symbol TO Symbol, confidence DOUBLE, line INT64, createdAt INT64)`,
+      `CREATE REL TABLE EXTENDS(FROM Symbol TO Symbol, confidence DOUBLE, createdAt INT64)`,
+      `CREATE REL TABLE IMPLEMENTS(FROM Symbol TO Symbol, confidence DOUBLE, createdAt INT64)`,
+      `CREATE REL TABLE CONTAINS_REL(FROM File TO Symbol, confidence DOUBLE, createdAt INT64)`,
+    ];
 
-      await this.conn.query(`
-        CREATE REL TABLE IF NOT EXISTS IMPORTS(
-          FROM Symbol TO Symbol,
-          confidence DOUBLE,
-          line INT64,
-          createdAt INT64
-        )
-      `);
-
-      await this.conn.query(`
-        CREATE REL TABLE IF NOT EXISTS CALLS(
-          FROM Symbol TO Symbol,
-          confidence DOUBLE,
-          line INT64,
-          createdAt INT64
-        )
-      `);
-
-      await this.conn.query(`
-        CREATE REL TABLE IF NOT EXISTS EXTENDS(
-          FROM Symbol TO Symbol,
-          confidence DOUBLE,
-          createdAt INT64
-        )
-      `);
-
-      await this.conn.query(`
-        CREATE REL TABLE IF NOT EXISTS IMPLEMENTS(
-          FROM Symbol TO Symbol,
-          confidence DOUBLE,
-          createdAt INT64
-        )
-      `);
-
-      await this.conn.query(`
-        CREATE REL TABLE IF NOT EXISTS CONTAINS(
-          FROM File TO Symbol,
-          confidence DOUBLE,
-          createdAt INT64
-        )
-      `);
-    } catch (error: any) {
-      throw new Error(`Failed to create schema: ${error.message}`);
+    for (const ddl of [...nodeTables, ...relTables]) {
+      try {
+        await this.conn.query(ddl);
+      } catch (error: any) {
+        if (!error.message.includes('already exists')) {
+          console.warn(`Schema warning: ${error.message}`);
+        }
+      }
     }
   }
 
@@ -113,28 +65,66 @@ export class KuzuDBStorage {
   async insertNode(node: Node) {
     try {
       if (node.type === "File") {
-        await this.conn.query(`
-          CREATE (f:File {
-            id: '${node.id}',
-            path: '${node.filePath}',
-            createdAt: ${node.createdAt},
-            updatedAt: ${node.updatedAt}
-          })
-        `);
+        const safeId = this.escapeString(node.id);
+        const safePath = this.escapeString(node.filePath || '');
+
+        try {
+          await this.conn.query(`
+            CREATE (f:File {
+              id: '${safeId}',
+              path: '${safePath}',
+              createdAt: ${node.createdAt},
+              updatedAt: ${node.updatedAt}
+            })
+          `);
+        } catch (error: any) {
+          if (!String(error.message || '').toLowerCase().includes('duplicated primary key')) {
+            throw error;
+          }
+
+          await this.conn.query(`
+            MATCH (f:File {id: '${safeId}'})
+            SET f.path = '${safePath}',
+                f.updatedAt = ${node.updatedAt}
+          `);
+        }
       } else {
-        await this.conn.query(`
-          CREATE (s:Symbol {
-            id: '${node.id}',
-            type: '${node.type}',
-            name: '${node.name}',
-            filePath: '${node.filePath}',
-            lineStart: ${node.lineStart || 0},
-            lineEnd: ${node.lineEnd || 0},
-            signature: '${this.escapeString(node.signature || "")}',
-            createdAt: ${node.createdAt},
-            updatedAt: ${node.updatedAt}
-          })
-        `);
+        const safeId = this.escapeString(node.id);
+        const safeType = this.escapeString(node.type);
+        const safeName = this.escapeString(node.name);
+        const safeFilePath = this.escapeString(node.filePath || '');
+        const safeSignature = this.escapeString(node.signature || '');
+
+        try {
+          await this.conn.query(`
+            CREATE (s:Symbol {
+              id: '${safeId}',
+              type: '${safeType}',
+              name: '${safeName}',
+              filePath: '${safeFilePath}',
+              lineStart: ${node.lineStart || 0},
+              lineEnd: ${node.lineEnd || 0},
+              signature: '${safeSignature}',
+              createdAt: ${node.createdAt},
+              updatedAt: ${node.updatedAt}
+            })
+          `);
+        } catch (error: any) {
+          if (!String(error.message || '').toLowerCase().includes('duplicated primary key')) {
+            throw error;
+          }
+
+          await this.conn.query(`
+            MATCH (s:Symbol {id: '${safeId}'})
+            SET s.type = '${safeType}',
+                s.name = '${safeName}',
+                s.filePath = '${safeFilePath}',
+                s.lineStart = ${node.lineStart || 0},
+                s.lineEnd = ${node.lineEnd || 0},
+                s.signature = '${safeSignature}',
+                s.updatedAt = ${node.updatedAt}
+          `);
+        }
       }
     } catch (error: any) {
       throw new Error(`Failed to insert node ${node.id}: ${error.message}`);
@@ -143,17 +133,33 @@ export class KuzuDBStorage {
 
   async insertEdge(edge: Edge) {
     try {
-      const relType = edge.type;
+      const edgeType = String(edge.type || '').trim() as EdgeType;
+      const mapping: Record<EdgeType, { relLabel: string; srcLabel: 'File' | 'Symbol'; tgtLabel: 'Symbol' }> = {
+        IMPORTS: { relLabel: 'IMPORTS', srcLabel: 'Symbol', tgtLabel: 'Symbol' },
+        CALLS: { relLabel: 'CALLS', srcLabel: 'Symbol', tgtLabel: 'Symbol' },
+        EXTENDS: { relLabel: 'EXTENDS', srcLabel: 'Symbol', tgtLabel: 'Symbol' },
+        IMPLEMENTS: { relLabel: 'IMPLEMENTS', srcLabel: 'Symbol', tgtLabel: 'Symbol' },
+        CONTAINS: { relLabel: 'CONTAINS_REL', srcLabel: 'File', tgtLabel: 'Symbol' },
+        CONTAINS_REL: { relLabel: 'CONTAINS_REL', srcLabel: 'File', tgtLabel: 'Symbol' },
+      };
+
+      const config = mapping[edgeType];
+      if (!config) {
+        console.warn(
+          `Skipping edge with invalid type '${edge.type}' (${edge.srcId} -> ${edge.tgtId})`,
+        );
+        return;
+      }
+
+      const safeSrcId = this.escapeString(edge.srcId);
+      const safeTgtId = this.escapeString(edge.tgtId);
+
       await this.conn.query(`
-        MATCH (src {id: '${edge.srcId}'}), (tgt {id: '${edge.tgtId}'})
-        CREATE (src)-[:${relType} {
-          confidence: ${edge.confidence},
-          line: ${edge.line || 0},
-          createdAt: ${edge.createdAt}
-        }]->(tgt)
+        MATCH (src:${config.srcLabel} {id: '${safeSrcId}'}), (tgt:${config.tgtLabel} {id: '${safeTgtId}'})
+        CREATE (src)-[:${config.relLabel}]->(tgt)
       `);
     } catch (error: any) {
-      throw new Error(`Failed to insert edge ${edge.srcId}->${edge.tgtId}: ${error.message}`);
+      console.warn(`Failed to insert edge ${edge.srcId}->${edge.tgtId}: ${error.message}`);
     }
   }
 
