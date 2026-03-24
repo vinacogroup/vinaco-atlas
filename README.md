@@ -1,43 +1,28 @@
 # CodeAtlas
 
-> Map your entire codebase for AI agents
+> Map your codebase into a queryable graph for AI agents.
 
-CodeAtlas is a code intelligence engine that builds knowledge graphs from codebases and exposes them through MCP tools for AI agents.
+Tiếng Việt: [README.vi.md](./README.vi.md)
 
-## Features
+CodeAtlas indexes a repository into a graph database (KuzuDB) and exposes MCP tools for intent-aware code retrieval, context expansion, and impact analysis.
 
-- 🧠 **LLM-Enhanced Indexing** - Pre-computed summaries, tags, and embeddings
-- 🎯 **Intent-Aware Context** - Automatically detects DEBUG/FEATURE/REFACTOR/EXPLORATION
-- 📊 **Smart Ranking** - 5-factor scoring (confidence, semantic, recency, centrality, session)
-- ⚡ **Incremental Indexing** - Git-diff based, only re-index changed files
-- 🔗 **Cross-Repo Awareness** - Query across multiple repositories
-- 🤖 **MCP Integration** - Works with Claude Code, Cursor, OpenCode
-- 💾 **Query Caching** - 5-minute TTL cache for fast repeated queries
-- 🔄 **Connection Pooling** - Efficient KuzuDB connection management
+## What You Get
 
-## Quick Start
+- **Graph indexing** from source code (Tree-sitter based)
+- **Hybrid query engine** with intent + ranking + session memory
+- **Auto context** compression for agent-friendly responses
+- **MCP server** for Claude Code / Cursor / OpenCode integration
+- **Storage management** for multi-repo indexing
 
-```bash
-# Install
-npm install -g code-atlas
+## Core Concepts
 
-# Index your repo
-cd /path/to/your/repo
-code-atlas analyze
-
-# Start MCP server
-code-atlas mcp
-```
+- **Intent detection**: `DEBUG`, `FEATURE_DEVELOPMENT`, `REFACTOR`, `EXPLORATION`
+- **Ranking factors**: confidence, semantic similarity, recency, centrality, session relevance
+- **Context compression**: function-level, cluster-level, path-level summaries
 
 ## Installation
 
-### From npm
-
-```bash
-npm install -g code-atlas
-```
-
-### From source
+### From source (recommended currently)
 
 ```bash
 git clone https://github.com/vinaco/code-atlas.git
@@ -47,30 +32,51 @@ npm run build
 npm link
 ```
 
-## Usage
+### Node requirement
 
-### CLI Commands
+- Node.js `>= 18`
+
+## Quick Start
+
+### 1) Index a repository
 
 ```bash
-# Analyze and index a repository
+code-atlas analyze /absolute/path/to/your-repo
+```
+
+### 2) Verify indexed repos
+
+```bash
+code-atlas list
+```
+
+### 3) Start MCP server
+
+```bash
+code-atlas mcp
+```
+
+When MCP starts successfully, process stays alive and waits for MCP client requests over stdio.
+
+## CLI Commands
+
+```bash
+# Index repository
 code-atlas analyze /path/to/repo
 
 # List indexed repositories
 code-atlas list
 
-# Start MCP server
+# Status (basic placeholder currently)
+code-atlas status
+
+# Start MCP server (stdio)
 code-atlas mcp
-
-# Query symbols
-code-atlas query "functionName"
-
-# Get context around a symbol
-code-atlas context "SymbolName"
 ```
 
-### MCP Integration
+## MCP Integration
 
-Add to your MCP configuration:
+Add this server to your MCP config:
 
 ```json
 {
@@ -83,72 +89,128 @@ Add to your MCP configuration:
 }
 ```
 
-#### Available MCP Tools
+### Available MCP Tools
 
-| Tool | Description |
-|------|-------------|
-| `query` | Search symbols by name with intent-aware ranking |
-| `context` | Get symbol context with related nodes |
-| `auto_context` | Proactive context retrieval based on intent |
-| `impact` | Analyze change impact |
-| `detect_changes` | Detect changes since last index |
-| `cypher` | Execute custom Cypher queries |
+| Tool | Purpose |
+|---|---|
+| `query` | Query symbols with intent-aware hybrid ranking |
+| `auto_context` | Detect intent and return compressed context |
+| `context` | Get incoming/outgoing graph context for a symbol |
+| `impact` | Analyze transitive impact of a symbol change |
+| `detect_changes` | Detect changed files / impacted symbols |
+| `rename` | Safe symbol rename support |
+| `cypher` | Run raw Cypher query |
 | `list_repos` | List indexed repositories |
 
-## Architecture
+---
 
+## Practical Use Cases
+
+## 1) Debug production issue quickly
+
+**Situation**: You got an error stack around `AuthService.login`.
+
+**Flow**:
+1. Run `query` with error/function keywords.
+2. Run `context` on matched symbol.
+3. Run `impact` before patching.
+
+**Result**: You see call chain and dependent symbols before touching code.
+
+## 2) Implement new feature safely
+
+**Situation**: Add new payment flow.
+
+**Flow**:
+1. Use `query` for existing payment/auth patterns.
+2. Use `auto_context` with session + focus prompt.
+3. Use `impact` to estimate blast radius of changes.
+
+**Result**: Faster implementation with consistent architecture.
+
+## 3) Refactor with confidence
+
+**Situation**: Rename shared service/class used across modules.
+
+**Flow**:
+1. Run `query` and `context` to collect references.
+2. Use `rename` tool for controlled rename.
+3. Run `impact` to validate downstream effects.
+
+**Result**: Lower chance of missing hidden references.
+
+## 4) Review recent repository changes
+
+**Situation**: You need a quick understanding of what changed.
+
+**Flow**:
+1. Run `detect_changes` for latest diff scope.
+2. Run `auto_context` to compress affected areas.
+3. Dive into `context` for highest-risk nodes.
+
+**Result**: Structured change review in minutes.
+
+## 5) Onboard to a new codebase
+
+**Situation**: First day on unfamiliar repo.
+
+**Flow**:
+1. Index repo with `analyze`.
+2. Ask MCP client to run `query` for key domains (auth, db, queue, api).
+3. Use `auto_context` repeatedly for subsystem overviews.
+
+**Result**: Rapid mental model of architecture and hot paths.
+
+---
+
+## Suggested Daily Workflow
+
+1. `code-atlas analyze /repo` after major changes.
+2. Keep `code-atlas mcp` running during coding session.
+3. Use `auto_context` for exploration and debugging.
+4. Use `impact` before large refactors.
+
+## Data Paths
+
+By default, CodeAtlas stores data under:
+
+- Registry: `~/.code-atlas/registry.json`
+- Graph data: `~/.code-atlas/graph/*`
+
+## Troubleshooting
+
+### `analyze` fails with Kuzu parser/schema errors
+
+- Rebuild latest code: `npm run build`
+- Re-run analyze with absolute repo path
+- Ensure you are using a clean local graph store if schema changed
+
+### `mcp` prints placeholder message
+
+- Ensure you rebuilt after pulling latest code: `npm run build`
+- Re-run with `node dist/cli/index.js mcp`
+
+### MCP client cannot connect
+
+- Verify MCP config command/args
+- Ensure `code-atlas mcp` process is alive
+
+## Architecture (High-level)
+
+```text
+CLI / MCP
+  -> Query + Intent + Session + Ranking
+  -> Context Compression
+  -> KuzuDB Storage
+  -> Parser / Graph Builder
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        CLI / MCP                            │
-├─────────────────────────────────────────────────────────────┤
-│  Query Engine    │  Intent Detector  │  Session Memory     │
-│  (Hybrid + Rank) │  (4 intents)      │  (recency/session) │
-├─────────────────────────────────────────────────────────────┤
-│            Context Compression (3 levels)                    │
-├─────────────────────────────────────────────────────────────┤
-│                   KuzuDB Storage                           │
-├─────────────────────────────────────────────────────────────┤
-│              TreeSitter Parser + LLM Indexer                │
-└─────────────────────────────────────────────────────────────┘
+
+## Development
+
+```bash
+npm run build
+npm test
 ```
-
-## Intent Detection
-
-CodeAtlas automatically classifies queries into 4 intent types:
-
-| Intent | Keywords | Strategy |
-|--------|----------|----------|
-| `DEBUG` | bug, error, fix, crash | Deep traversal, include tests |
-| `FEATURE_DEVELOPMENT` | add, create, implement | Breadth-first, priority imports |
-| `REFACTOR` | refactor, rename, move | Include tests, track dependencies |
-| `EXPLORATION` | what is, how does | Shallow traversal, focus imports |
-
-## Smart Ranking
-
-Results are ranked using 5 factors:
-
-1. **Confidence** (30%) - Symbol signature quality
-2. **Semantic Similarity** (20%) - Name/keyword matching
-3. **Recency** (10%) - Recently accessed in session
-4. **Centrality** (20%) - Graph importance (degree)
-5. **Session Relevance** (20%) - Query history correlation
-
-## Configuration
-
-```json
-{
-  "registry": "~/.code-atlas/registry.json",
-  "graphDir": "~/.code-atlas/graph",
-  "cacheTtl": 300000,
-  "maxConnections": 5
-}
-```
-
-## Documentation
-
-- [Architecture](docs/architecture.md)
-- [MCP Integration](docs/mcp-integration.md)
-- [API Reference](docs/api-reference.md)
 
 ## License
 
