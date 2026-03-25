@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   LineChart,
   Line,
@@ -9,9 +9,10 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Legend,
 } from "recharts";
 import { apiService } from "../../services/api";
-import { Analytics } from "../../types/graph";
+import { Analytics, AnalyticsWorkTypeBreakdown } from "../../types/graph";
 
 const chartGrid = "#1e293b";
 const chartAxis = "#64748b";
@@ -22,6 +23,70 @@ const chartTooltip = {
   fontSize: 12,
   color: "#e2e8f0",
 };
+
+function metricCard(
+  label: string,
+  value: string | number,
+  tone: "cyan" | "green" | "fuchsia" | "amber" | "indigo",
+) {
+  const toneStyles = {
+    cyan: {
+      card: "border-cyan-500/25 bg-cyan-500/10",
+      value: "text-cyan-200",
+      label: "text-cyan-300/80",
+    },
+    green: {
+      card: "border-green-500/25 bg-green-500/10",
+      value: "text-green-200",
+      label: "text-green-300/80",
+    },
+    fuchsia: {
+      card: "border-fuchsia-500/25 bg-fuchsia-500/10",
+      value: "text-fuchsia-200",
+      label: "text-fuchsia-300/80",
+    },
+    amber: {
+      card: "border-amber-500/25 bg-amber-500/10",
+      value: "text-amber-200",
+      label: "text-amber-300/80",
+    },
+    indigo: {
+      card: "border-indigo-500/25 bg-indigo-500/10",
+      value: "text-indigo-200",
+      label: "text-indigo-300/80",
+    },
+  } as const;
+
+  const palette = toneStyles[tone];
+
+  return (
+    <div className={`rounded-lg border p-3 ${palette.card}`}>
+      <div className={`text-xl font-bold ${palette.value}`}>{value}</div>
+      <div className={`text-xs ${palette.label}`}>{label}</div>
+    </div>
+  );
+}
+
+function normalizeLegacyWorkType(
+  data: Analytics,
+): AnalyticsWorkTypeBreakdown[] {
+  const entries = Object.entries(data.byIntent || {});
+  return entries.map(([name, value]) => ({
+    workType: name.toLowerCase().includes("debug")
+      ? "debug"
+      : name.toLowerCase().includes("refactor")
+        ? "refactor"
+        : name.toLowerCase().includes("feature")
+          ? "feature"
+          : "exploration",
+    queries: value,
+    tokensSaved: 0,
+    engineeringHoursSaved: 0,
+    tokenEfficiencyGain: 0,
+    tasksAccelerated: 0,
+    debugMttrImprovement: 0,
+  }));
+}
 
 export function AnalyticsDashboard() {
   const [period, setPeriod] = useState("week");
@@ -37,15 +102,43 @@ export function AnalyticsDashboard() {
       .finally(() => setLoading(false));
   }, [period]);
 
+  const executive = data?.commercial?.executive;
+  const leverageTrend = data?.commercial?.trend.leverage || [];
+  const trendData = useMemo(() => {
+    if (!data) return [];
+    if (leverageTrend.length > 0) return leverageTrend;
+
+    return data.daily.map((point) => ({
+      date: point.date,
+      compositeLeverageScore: 0,
+      engineeringHoursSaved: Number((point.tokensSaved / 8000).toFixed(1)),
+      tokenEfficiencyGain:
+        point.queries > 0
+          ? Number(
+              ((point.tokensSaved / (point.queries * 180)) * 100).toFixed(1),
+            )
+          : 0,
+      debugMttrImprovement: 0,
+    }));
+  }, [data, leverageTrend]);
+
+  const workTypeData = useMemo(() => {
+    if (!data) return [];
+    return (
+      data.commercial?.breakdown.byWorkType || normalizeLegacyWorkType(data)
+    );
+  }, [data]);
+
   if (loading) {
     return (
       <div className="neon-panel p-4">
         <div className="animate-pulse space-y-4">
           <div className="h-4 w-1/3 rounded bg-cyan-500/15" />
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div className="h-16 rounded bg-cyan-500/10" />
             <div className="h-16 rounded bg-fuchsia-500/10" />
             <div className="h-16 rounded bg-green-500/10" />
+            <div className="h-16 rounded bg-indigo-500/10" />
           </div>
         </div>
       </div>
@@ -62,11 +155,13 @@ export function AnalyticsDashboard() {
     );
   }
 
+  const confidence = data.commercial?.meta.confidence || "low";
+
   return (
-    <div className="neon-panel p-4">
-      <div className="mb-4 flex items-center justify-between gap-2">
+    <div className="neon-panel p-4 space-y-4">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="font-display text-lg font-semibold text-cyan-200">
-          Analytics
+          Value Cockpit
         </h2>
         <label htmlFor="analytics-period" className="sr-only">
           Time period
@@ -75,7 +170,7 @@ export function AnalyticsDashboard() {
           id="analytics-period"
           value={period}
           onChange={(e) => setPeriod(e.target.value)}
-          className="cursor-pointer rounded-md border border-cyan-500/35 bg-neon-elevated px-2 py-1.5 text-sm text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-neon-surface"
+          className="cursor-pointer rounded-md border border-cyan-500/35 bg-neon-elevated px-2 py-1.5 text-sm text-slate-100 focus:outline-none"
         >
           <option value="day">Day</option>
           <option value="week">Week</option>
@@ -83,35 +178,46 @@ export function AnalyticsDashboard() {
         </select>
       </div>
 
-      <div className="mb-4 grid grid-cols-3 gap-3">
-        <div className="rounded-lg border border-cyan-500/25 bg-cyan-500/10 p-3 shadow-[0_0_16px_rgba(34,211,238,0.08)]">
-          <div className="text-xl font-bold text-cyan-200">
-            {data.totalQueries}
-          </div>
-          <div className="text-xs text-cyan-300/80">Total queries</div>
-        </div>
-        <div className="rounded-lg border border-green-500/25 bg-green-500/10 p-3 shadow-[0_0_16px_rgba(74,222,128,0.08)]">
-          <div className="text-xl font-bold text-green-200">
-            {data.totalTokensSaved.toLocaleString()}
-          </div>
-          <div className="text-xs text-green-300/80">Tokens saved</div>
-        </div>
-        <div className="rounded-lg border border-fuchsia-500/25 bg-fuchsia-500/10 p-3 shadow-[0_0_16px_rgba(232,121,249,0.08)]">
-          <div className="text-xl font-bold text-fuchsia-200">
-            {data.totalQueries > 0
-              ? Math.round(data.totalTokensSaved / data.totalQueries)
-              : 0}
-          </div>
-          <div className="text-xs text-fuchsia-300/80">Avg / query</div>
-        </div>
+      <div className="rounded-md border border-cyan-500/20 bg-neon-elevated/50 px-3 py-2 text-xs text-cyan-100/90">
+        Confidence:{" "}
+        <span className="font-semibold uppercase">{confidence}</span> ·
+        Baseline: hybrid-self-plus-target
       </div>
 
-      <div className="mb-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {metricCard(
+          "Composite score",
+          executive?.compositeLeverageScore ?? 0,
+          "cyan",
+        )}
+        {metricCard(
+          "Hours saved",
+          executive?.engineeringHoursSaved ?? 0,
+          "green",
+        )}
+        {metricCard(
+          "Token efficiency %",
+          executive?.tokenEfficiencyGain ?? 0,
+          "fuchsia",
+        )}
+        {metricCard(
+          "Tasks accelerated %",
+          executive?.tasksAccelerated ?? 0,
+          "amber",
+        )}
+        {metricCard(
+          "Debug MTTR %",
+          executive?.debugMttrImprovement ?? 0,
+          "indigo",
+        )}
+      </div>
+
+      <div>
         <h3 className="mb-2 text-sm font-medium text-slate-300">
-          Tokens saved over time
+          Leverage trend
         </h3>
-        <ResponsiveContainer width="100%" height={150}>
-          <LineChart data={data.daily || []}>
+        <ResponsiveContainer width="100%" height={170}>
+          <LineChart data={trendData}>
             <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
             <XAxis
               dataKey="date"
@@ -122,48 +228,90 @@ export function AnalyticsDashboard() {
               tick={{ fontSize: 10, fill: chartAxis }}
               stroke={chartAxis}
             />
-            <Tooltip
-              contentStyle={chartTooltip}
-              labelStyle={{ color: "#94a3b8" }}
-            />
-            <Line
-              type="monotone"
-              dataKey="tokensSaved"
-              stroke="#4ade80"
-              strokeWidth={2}
-              dot={{ fill: "#4ade80", strokeWidth: 0, r: 3 }}
-              activeDot={{ r: 5, fill: "#86efac", stroke: "#22c55e" }}
-            />
+            <Tooltip contentStyle={chartTooltip} />
+            {leverageTrend.length > 0 ? (
+              <>
+                <Line
+                  type="monotone"
+                  dataKey="compositeLeverageScore"
+                  name="Composite"
+                  stroke="#22d3ee"
+                  strokeWidth={2}
+                  dot={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="engineeringHoursSaved"
+                  name="Hours"
+                  stroke="#4ade80"
+                  strokeWidth={2}
+                  dot={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="tokenEfficiencyGain"
+                  name="Token %"
+                  stroke="#e879f9"
+                  strokeWidth={2}
+                  dot={false}
+                />
+              </>
+            ) : (
+              <Line
+                type="monotone"
+                dataKey="tokensSaved"
+                name="Tokens saved"
+                stroke="#4ade80"
+                strokeWidth={2}
+                dot={false}
+              />
+            )}
+            <Legend />
           </LineChart>
         </ResponsiveContainer>
       </div>
 
-      {data.byIntent && Object.keys(data.byIntent).length > 0 && (
-        <div>
-          <h3 className="mb-2 text-sm font-medium text-slate-300">
-            Queries by intent
-          </h3>
-          <ResponsiveContainer width="100%" height={120}>
-            <BarChart
-              data={Object.entries(data.byIntent).map(([name, value]) => ({
-                name,
-                value,
-              }))}
+      <div>
+        <h3 className="mb-2 text-sm font-medium text-slate-300">
+          Work-type breakdown
+        </h3>
+        <ResponsiveContainer width="100%" height={170}>
+          <BarChart data={workTypeData}>
+            <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
+            <XAxis
+              dataKey="workType"
+              tick={{ fontSize: 10, fill: chartAxis }}
+              stroke={chartAxis}
+            />
+            <YAxis
+              tick={{ fontSize: 10, fill: chartAxis }}
+              stroke={chartAxis}
+            />
+            <Tooltip contentStyle={chartTooltip} />
+            <Legend />
+            <Bar dataKey="engineeringHoursSaved" name="Hours" fill="#22d3ee" />
+            <Bar dataKey="tokenEfficiencyGain" name="Token %" fill="#e879f9" />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      {data.commercial?.insights && data.commercial.insights.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium text-slate-300">Insights</h3>
+          {data.commercial.insights.map((insight) => (
+            <div
+              key={insight.id}
+              className="rounded-md border border-cyan-500/20 bg-neon-elevated/40 px-3 py-2"
             >
-              <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
-              <XAxis
-                dataKey="name"
-                tick={{ fontSize: 10, fill: chartAxis }}
-                stroke={chartAxis}
-              />
-              <YAxis
-                tick={{ fontSize: 10, fill: chartAxis }}
-                stroke={chartAxis}
-              />
-              <Tooltip contentStyle={chartTooltip} />
-              <Bar dataKey="value" fill="#38bdf8" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+              <p className="text-sm font-medium text-cyan-100">
+                {insight.title}
+              </p>
+              <p className="text-xs text-slate-300">{insight.detail}</p>
+              <p className="mt-1 text-xs text-fuchsia-300">
+                {insight.ctaLabel}
+              </p>
+            </div>
+          ))}
         </div>
       )}
     </div>

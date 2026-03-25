@@ -1,15 +1,15 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as os from "os";
+import {
+  AnalyticsEvent,
+  AnalyticsPeriod,
+  LegacyAnalyticsSummary,
+} from "./types.js";
 
-interface AnalyticsEvent {
-  timestamp: string;
-  tool: string;
-  intent?: string;
-  repoId?: string;
-  tokensSaved?: number;
-  success: boolean;
-  durationMs?: number;
+interface AggregateResult {
+  legacy: LegacyAnalyticsSummary;
+  events: AnalyticsEvent[];
 }
 
 export class EventLogger {
@@ -57,12 +57,7 @@ export class EventLogger {
     }
   }
 
-  async aggregate(period: "day" | "week" | "month" = "week"): Promise<{
-    totalQueries: number;
-    totalTokensSaved: number;
-    daily: Array<{ date: string; queries: number; tokensSaved: number }>;
-    byIntent: Record<string, number>;
-  }> {
+  async aggregate(period: AnalyticsPeriod = "week"): Promise<AggregateResult> {
     if (!this.initialized) {
       await this.initialize();
     }
@@ -76,10 +71,13 @@ export class EventLogger {
 
       if (lines.length === 0) {
         return {
-          totalQueries: 0,
-          totalTokensSaved: 0,
-          daily: [],
-          byIntent: {},
+          legacy: {
+            totalQueries: 0,
+            totalTokensSaved: 0,
+            daily: [],
+            byIntent: {},
+          },
+          events: [],
         };
       }
 
@@ -151,18 +149,24 @@ export class EventLogger {
       });
 
       return {
-        totalQueries,
-        totalTokensSaved,
-        daily,
-        byIntent,
+        legacy: {
+          totalQueries,
+          totalTokensSaved,
+          daily,
+          byIntent,
+        },
+        events: filteredEvents,
       };
     } catch (error) {
       console.error("Failed to aggregate analytics:", error);
       return {
-        totalQueries: 0,
-        totalTokensSaved: 0,
-        daily: [],
-        byIntent: {},
+        legacy: {
+          totalQueries: 0,
+          totalTokensSaved: 0,
+          daily: [],
+          byIntent: {},
+        },
+        events: [],
       };
     }
   }

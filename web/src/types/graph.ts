@@ -1,7 +1,7 @@
 export interface GraphNode {
   id: string;
   name: string;
-  type: 'File' | 'Function' | 'Class' | 'Interface';
+  type: "File" | "Function" | "Class" | "Interface";
   filePath?: string;
   lineStart?: number;
   lineEnd?: number;
@@ -36,14 +36,97 @@ export interface QueryResult {
   score: number;
 }
 
+export type AnalyticsConfidenceLevel = "low" | "medium" | "high";
+
+export interface LegacyAnalyticsDailyPoint {
+  date: string;
+  queries: number;
+  tokensSaved: number;
+}
+
+export interface AnalyticsExecutiveMetrics {
+  compositeLeverageScore: number;
+  engineeringHoursSaved: number;
+  tokenEfficiencyGain: number;
+  tasksAccelerated: number;
+  debugMttrImprovement: number;
+}
+
+export interface AnalyticsLeverageTrendPoint {
+  date: string;
+  compositeLeverageScore: number;
+  engineeringHoursSaved: number;
+  tokenEfficiencyGain: number;
+  debugMttrImprovement: number;
+}
+
+export interface AnalyticsWorkTypeBreakdown {
+  workType: "debug" | "refactor" | "exploration" | "feature" | "unknown";
+  queries: number;
+  tokensSaved: number;
+  engineeringHoursSaved: number;
+  tokenEfficiencyGain: number;
+  tasksAccelerated: number;
+  debugMttrImprovement: number;
+}
+
+export interface AnalyticsInsight {
+  id: string;
+  title: string;
+  detail: string;
+  ctaLabel: string;
+  ctaTarget: "repo-portfolio" | "config" | "workflow-breakdown";
+  severity: "info" | "warning" | "success";
+}
+
+export interface AnalyticsConfig {
+  baseline: "hybrid-self-plus-target";
+  weights: {
+    timeLeverage: number;
+    tokenLeverage: number;
+    taskAcceleration: number;
+    reliabilityConfidence: number;
+  };
+  targets: {
+    compositeLeverageScore: number;
+    tokenEfficiencyGain: number;
+    tasksAccelerated: number;
+    debugMttrImprovement: number;
+  };
+}
+
+export interface RepoPortfolioItem {
+  repoId: string;
+  repoName: string;
+  queryCount: number;
+  tokensSaved: number;
+  compositeLeverageScore: number;
+  engineeringHoursSaved: number;
+  confidence: AnalyticsConfidenceLevel;
+  targetAttainment: "behind" | "on-track" | "ahead";
+}
+
 export interface Analytics {
   period: string;
   totalQueries: number;
   totalTokensSaved: number;
-  daily: Array<{
-    date: string;
-    queries: number;
-    tokensSaved: number;
-  }>;
+  daily: LegacyAnalyticsDailyPoint[];
   byIntent: Record<string, number>;
+  commercial?: {
+    executive: AnalyticsExecutiveMetrics;
+    trend: {
+      leverage: AnalyticsLeverageTrendPoint[];
+    };
+    breakdown: {
+      byWorkType: AnalyticsWorkTypeBreakdown[];
+    };
+    insights: AnalyticsInsight[];
+    meta: {
+      confidence: AnalyticsConfidenceLevel;
+      confidenceScore: number;
+      baseline: "hybrid-self-plus-target";
+      sampleSize: number;
+      targetAttainment: "behind" | "on-track" | "ahead";
+    };
+  };
 }

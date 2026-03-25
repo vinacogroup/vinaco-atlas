@@ -6,6 +6,8 @@ import { reposRouter } from "./routes/repos.js";
 import { graphRouter } from "./routes/graph.js";
 import { queryRouter } from "./routes/query.js";
 import { analyticsRouter } from "./routes/analytics.js";
+import { analyticsConfigRouter } from "./routes/analytics-config.js";
+import { repoPortfolioRouter } from "./routes/repo-portfolio.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,6 +36,8 @@ export async function createApp(
   app.use("/api/graph", graphRouter);
   app.use("/api/query", queryRouter);
   app.use("/api/analytics", analyticsRouter);
+  app.use("/api/analytics-config", analyticsConfigRouter);
+  app.use("/api/repo-portfolio", repoPortfolioRouter);
 
   app.get("/health", (req, res) => {
     res.json({ status: "ok" });
