@@ -22,11 +22,17 @@ export function AnalyticsConfigPanel() {
   const [config, setConfig] = useState<AnalyticsConfig>(defaultConfig);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [mode, setMode] = useState<"form" | "json">("form");
+  const [jsonDraft, setJsonDraft] = useState("");
+  const [jsonError, setJsonError] = useState<string | null>(null);
 
   useEffect(() => {
     apiService
       .getAnalyticsConfig()
-      .then(setConfig)
+      .then((nextConfig) => {
+        setConfig(nextConfig);
+        setJsonDraft(JSON.stringify(nextConfig, null, 2));
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -59,10 +65,21 @@ export function AnalyticsConfigPanel() {
 
   const handleSave = async () => {
     setSaving(true);
+    setJsonError(null);
     try {
-      const saved = await apiService.updateAnalyticsConfig(config);
+      const payload =
+        mode === "json"
+          ? (JSON.parse(jsonDraft) as Partial<AnalyticsConfig>)
+          : config;
+      const saved = await apiService.updateAnalyticsConfig(payload);
       setConfig(saved);
+      setJsonDraft(JSON.stringify(saved, null, 2));
     } catch (error) {
+      if (mode === "json") {
+        setJsonError(
+          error instanceof Error ? error.message : "Invalid JSON payload",
+        );
+      }
       console.error(error);
     } finally {
       setSaving(false);
@@ -79,55 +96,100 @@ export function AnalyticsConfigPanel() {
 
   return (
     <div className="neon-panel p-4 space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold text-cyan-200">
-          Analytics Config
-        </h3>
-        <p className="text-xs text-slate-400">
-          Tune weights and KPI targets for leverage scoring.
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-cyan-200">
+            Analytics Config
+          </h3>
+          <p className="text-xs text-slate-400">
+            Tune weights and KPI targets for leverage scoring.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("form");
+              setJsonError(null);
+            }}
+            className={`rounded border px-2 py-1 text-xs ${
+              mode === "form"
+                ? "border-cyan-500/60 bg-cyan-500/10 text-cyan-100"
+                : "border-cyan-500/25 bg-neon-elevated text-slate-300"
+            }`}
+          >
+            Form
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("json");
+              setJsonDraft(JSON.stringify(config, null, 2));
+              setJsonError(null);
+            }}
+            className={`rounded border px-2 py-1 text-xs ${
+              mode === "json"
+                ? "border-cyan-500/60 bg-cyan-500/10 text-cyan-100"
+                : "border-cyan-500/25 bg-neon-elevated text-slate-300"
+            }`}
+          >
+            JSON
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 text-xs text-slate-300">
-        {Object.entries(config.weights).map(([key, value]) => (
-          <label key={key} className="space-y-1">
-            <span className="block capitalize">{key}</span>
-            <input
-              type="number"
-              min="0"
-              max="1"
-              step="0.05"
-              value={value}
-              onChange={(event) =>
-                updateWeight(
-                  key as keyof AnalyticsConfig["weights"],
-                  Number(event.target.value),
-                )
-              }
-              className="w-full rounded border border-cyan-500/20 bg-neon-elevated px-2 py-1 text-slate-100"
-            />
-          </label>
-        ))}
-        {Object.entries(config.targets).map(([key, value]) => (
-          <label key={key} className="space-y-1">
-            <span className="block capitalize">{key}</span>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              step="1"
-              value={value}
-              onChange={(event) =>
-                updateTarget(
-                  key as keyof AnalyticsConfig["targets"],
-                  Number(event.target.value),
-                )
-              }
-              className="w-full rounded border border-cyan-500/20 bg-neon-elevated px-2 py-1 text-slate-100"
-            />
-          </label>
-        ))}
-      </div>
+      {mode === "form" ? (
+        <div className="grid grid-cols-2 gap-3 text-xs text-slate-300">
+          {Object.entries(config.weights).map(([key, value]) => (
+            <label key={key} className="space-y-1">
+              <span className="block capitalize">{key}</span>
+              <input
+                type="number"
+                min="0"
+                max="1"
+                step="0.05"
+                value={value}
+                onChange={(event) =>
+                  updateWeight(
+                    key as keyof AnalyticsConfig["weights"],
+                    Number(event.target.value),
+                  )
+                }
+                className="w-full rounded border border-cyan-500/20 bg-neon-elevated px-2 py-1 text-slate-100"
+              />
+            </label>
+          ))}
+          {Object.entries(config.targets).map(([key, value]) => (
+            <label key={key} className="space-y-1">
+              <span className="block capitalize">{key}</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value={value}
+                onChange={(event) =>
+                  updateTarget(
+                    key as keyof AnalyticsConfig["targets"],
+                    Number(event.target.value),
+                  )
+                }
+                className="w-full rounded border border-cyan-500/20 bg-neon-elevated px-2 py-1 text-slate-100"
+              />
+            </label>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <textarea
+            value={jsonDraft}
+            onChange={(event) => setJsonDraft(event.target.value)}
+            className="h-72 w-full rounded border border-cyan-500/20 bg-[#0b1020] px-3 py-2 font-mono text-xs text-cyan-100"
+          />
+          {jsonError && <p className="text-xs text-rose-300">{jsonError}</p>}
+        </div>
+      )}
 
       <button
         type="button"

@@ -1,6 +1,8 @@
 interface AppDrawerProps {
-  activeView: "graph" | "dashboard" | "portfolio" | "config";
-  onChange: (view: "graph" | "dashboard" | "portfolio" | "config") => void;
+  activeView: "graph" | "dashboard" | "portfolio" | "config" | "logs";
+  onChange: (
+    view: "graph" | "dashboard" | "portfolio" | "config" | "logs",
+  ) => void;
 }
 
 const items: Array<{
@@ -12,6 +14,7 @@ const items: Array<{
   { key: "graph", label: "Graph", description: "Code workspace" },
   { key: "portfolio", label: "Repos", description: "Portfolio view" },
   { key: "config", label: "Config", description: "Metric controls" },
+  { key: "logs", label: "Logs", description: "Realtime MCP logs" },
 ];
 
 export function AppDrawer({ activeView, onChange }: AppDrawerProps) {

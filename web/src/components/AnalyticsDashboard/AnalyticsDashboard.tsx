@@ -89,19 +89,51 @@ function normalizeLegacyWorkType(
   }));
 }
 
-export function AnalyticsDashboard() {
+interface AnalyticsDashboardProps {
+  repoId?: string;
+}
+
+export function AnalyticsDashboard({ repoId }: AnalyticsDashboardProps) {
   const [period, setPeriod] = useState("week");
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mcpConnectedClients, setMcpConnectedClients] = useState(0);
 
   useEffect(() => {
     setLoading(true);
     apiService
-      .getAnalytics(period)
+      .getAnalytics(period, repoId)
       .then(setData)
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [period]);
+  }, [period, repoId]);
+
+  useEffect(() => {
+    let disposed = false;
+
+    const loadMetrics = async () => {
+      try {
+        const metrics = await apiService.getRealtimeLogMetrics();
+        if (!disposed) {
+          setMcpConnectedClients(metrics.mcp.connectedClients);
+        }
+      } catch {
+        if (!disposed) {
+          setMcpConnectedClients(0);
+        }
+      }
+    };
+
+    void loadMetrics();
+    const timer = setInterval(() => {
+      void loadMetrics();
+    }, 5000);
+
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, []);
 
   const executive = data?.commercial?.executive;
   const leverageTrend = data?.commercial?.trend.leverage || [];
@@ -185,7 +217,7 @@ export function AnalyticsDashboard() {
         Baseline: hybrid-self-plus-target
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         {metricCard(
           "Composite score",
           executive?.compositeLeverageScore ?? 0,
@@ -211,6 +243,7 @@ export function AnalyticsDashboard() {
           executive?.debugMttrImprovement ?? 0,
           "indigo",
         )}
+        {metricCard("MCP clients connected", mcpConnectedClients, "cyan")}
       </div>
 
       <div>

@@ -22,7 +22,15 @@ repoPortfolioRouter.get("/", async (req, res) => {
       ? (period as AnalyticsPeriod)
       : "week";
 
-    const { events } = await eventLogger.aggregate(normalizedPeriod);
+    const repoIdFilter =
+      typeof req.query.repoId === "string" && req.query.repoId.trim().length > 0
+        ? req.query.repoId.trim()
+        : undefined;
+
+    const { events } = await eventLogger.aggregate(
+      normalizedPeriod,
+      repoIdFilter,
+    );
     const storageManager = getAppStorageManager(req);
     const repos = await storageManager.listRepos();
 

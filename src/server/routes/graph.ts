@@ -121,15 +121,16 @@ function applyNodeTypeFilter(
 } {
   const raw =
     typeof nodeTypesParam === "string"
-      ? nodeTypesParam.split(",").map((s) => s.trim()).filter(Boolean)
+      ? nodeTypesParam
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
       : [];
   if (raw.length === 0) return { nodes, edges };
   const allowed = new Set(raw);
   const nextNodes = nodes.filter((n) => allowed.has(n.type));
   const ids = new Set(nextNodes.map((n) => n.id));
-  const nextEdges = edges.filter(
-    (e) => ids.has(e.source) && ids.has(e.target),
-  );
+  const nextEdges = edges.filter((e) => ids.has(e.source) && ids.has(e.target));
   return { nodes: nextNodes, edges: nextEdges };
 }
 
@@ -142,110 +143,165 @@ graphRouter.get("/health", async (req, res) => {
   }
 });
 
-graphRouter.get("/:repoId", async (req, res) => {
-  try {
-    const { repoId } = req.params;
-    const { nodeTypes, limit } = req.query;
+async function loadGraphForRepoPath(
+  storageManager: ReturnType<typeof getAppStorageManager>,
+  repoPath: string,
+  maxNodes: number,
+  edgeCap: number,
+): Promise<{
+  nodes: GraphNodeDto[];
+  edges: { source: string; target: string; type: string }[];
+}> {
+  const storage = await storageManager.getStorage(repoPath);
 
+  let nodes: GraphNodeDto[] = [];
+  let edges: { source: string; target: string; type: string }[] = [];
+
+  try {
+    const subgraphResult = await storage.query(
+      `MATCH (a)-[r]->(b) RETURN a, b, LABEL(r) AS relType LIMIT ${edgeCap}`,
+    );
+    const built = graphFromSubgraphRows(
+      (subgraphResult?.rows || []) as Record<string, unknown>[],
+    );
+    nodes = built.nodes;
+    edges = built.edges;
+  } catch (subErr: any) {
+    console.warn("Subgraph graph query failed:", subErr.message);
+  }
+
+  if (edges.length === 0) {
+    let nodesResult;
+    try {
+      nodesResult = await storage.query(`MATCH (n) RETURN n LIMIT ${maxNodes}`);
+    } catch (nodesError: any) {
+      console.error("Error querying nodes:", nodesError.message);
+      nodesResult = await storage.query(
+        `MATCH (s:Symbol) RETURN s LIMIT ${maxNodes}`,
+      );
+    }
+
+    nodes = (nodesResult?.rows || [])
+      .map((row: Record<string, unknown>) => mapGraphNodeRow(row))
+      .filter((n): n is NonNullable<typeof n> => n !== null);
+
+    try {
+      const edgesResult = await storage.query(
+        `MATCH (a)-[r]->(b) RETURN a.id AS source, b.id AS target, LABEL(r) AS type LIMIT ${edgeCap}`,
+      );
+      edges = (edgesResult?.rows || [])
+        .map((row: Record<string, unknown>) => mapEdgeRow(row))
+        .filter((e): e is { source: string; target: string; type?: string } =>
+          Boolean(e.source && e.target),
+        )
+        .map((e) => ({
+          source: e.source,
+          target: e.target,
+          type: e.type ?? "",
+        }));
+    } catch (edgeError: any) {
+      console.warn("Failed to query edges:", edgeError.message);
+    }
+  }
+
+  return { nodes, edges };
+}
+
+function mergeGraphParts(
+  parts: Array<{
+    nodes: GraphNodeDto[];
+    edges: { source: string; target: string; type: string }[];
+  }>,
+): {
+  nodes: GraphNodeDto[];
+  edges: { source: string; target: string; type: string }[];
+} {
+  const nodeMap = new Map<string, GraphNodeDto>();
+  const edgeMap = new Map<
+    string,
+    { source: string; target: string; type: string }
+  >();
+
+  parts.forEach((part) => {
+    part.nodes.forEach((node) => {
+      nodeMap.set(node.id, node);
+    });
+    part.edges.forEach((edge) => {
+      edgeMap.set(`${edge.source}-${edge.target}-${edge.type}`, edge);
+    });
+  });
+
+  return {
+    nodes: Array.from(nodeMap.values()),
+    edges: Array.from(edgeMap.values()),
+  };
+}
+
+async function handleGraphRequest(
+  req: import("express").Request,
+  res: import("express").Response,
+  repoIdFromParam?: string,
+) {
+  try {
+    const requestedRepoId =
+      repoIdFromParam || (req.query.repoId as string | undefined);
+    const { nodeTypes, limit } = req.query;
     const storageManager = getAppStorageManager(req);
 
     const repos = await storageManager.listRepos();
-    const repo = repos.find((r) => r.id === repoId);
+    const targetRepos = requestedRepoId
+      ? repos.filter((repo) => repo.id === requestedRepoId)
+      : repos;
 
-    if (!repo) {
-      return res.status(404).json({ error: `Repository not found: ${repoId}` });
-    }
-
-    const maxNodes = Math.min(limit ? parseInt(limit as string) : 1000, 10000); // Cap at 10,000 to prevent memory issues
-    const edgeCap = Math.min(Math.max(maxNodes * 2, 500), 15000);
-
-    let storage;
-    try {
-      storage = await storageManager.getStorage(repo.path);
-
-      let nodes: GraphNodeDto[] = [];
-      let edges: { source: string; target: string; type: string }[] = [];
-
-      try {
-        // Kuzu does not support Neo4j-style `n:Label` in WHERE; use LABEL() if filtering.
-        // Schema is only File + Symbol — unrestricted MATCH crosses those rel tables.
-        const subgraphResult = await storage.query(
-          `MATCH (a)-[r]->(b) RETURN a, b, LABEL(r) AS relType LIMIT ${edgeCap}`,
-        );
-        const built = graphFromSubgraphRows(
-          (subgraphResult?.rows || []) as Record<string, unknown>[],
-        );
-        nodes = built.nodes;
-        edges = built.edges;
-      } catch (subErr: any) {
-        console.warn("Subgraph graph query failed:", subErr.message);
+    if (targetRepos.length === 0) {
+      if (requestedRepoId) {
+        return res
+          .status(404)
+          .json({ error: `Repository not found: ${requestedRepoId}` });
       }
-
-      if (edges.length === 0) {
-        let nodesResult;
-        try {
-          nodesResult = await storage.query(
-            `MATCH (n) RETURN n LIMIT ${maxNodes}`,
-          );
-        } catch (nodesError: any) {
-          console.error("Error querying nodes:", nodesError.message);
-          try {
-            nodesResult = await storage.query(
-              `MATCH (s:Symbol) RETURN s LIMIT ${maxNodes}`,
-            );
-          } catch (fallbackError: any) {
-            console.error("Fallback query also failed:", fallbackError.message);
-            throw new Error(`Failed to query nodes: ${fallbackError.message}`);
-          }
-        }
-        nodes = (nodesResult?.rows || [])
-          .map((row: Record<string, unknown>) => mapGraphNodeRow(row))
-          .filter((n): n is NonNullable<typeof n> => n !== null);
-        try {
-          const edgesResult = await storage.query(
-            `MATCH (a)-[r]->(b) RETURN a.id AS source, b.id AS target, LABEL(r) AS type LIMIT ${edgeCap}`,
-          );
-          edges = (edgesResult?.rows || [])
-            .map((row: Record<string, unknown>) => mapEdgeRow(row))
-            .filter(
-              (e): e is { source: string; target: string; type?: string } =>
-                Boolean(e.source && e.target),
-            ) as { source: string; target: string; type: string }[];
-          edges = edges.map((e) => ({
-            source: e.source,
-            target: e.target,
-            type: e.type ?? "",
-          }));
-        } catch (e: any) {
-          console.warn("Failed to query edges:", e.message);
-        }
-      }
-
-      const filtered = applyNodeTypeFilter(nodes, edges, nodeTypes);
-      return res.json({ nodes: filtered.nodes, edges: filtered.edges });
-    } catch (storageError: any) {
-      console.error(
-        "Storage error - returning mock data:",
-        storageError.message,
-      );
-      // Send a more appropriate status code and message for memory issues
-      if (
-        storageError.message.includes("Buffer manager exception") ||
-        storageError.message.includes("Mmap")
-      ) {
-        return res.status(507).json({
-          error: "Insufficient storage space or memory limitation reached",
-          nodes: [],
-          edges: [],
-        });
-      }
-
       return res.json({ nodes: [], edges: [] });
     }
+
+    const maxNodes = Math.min(limit ? parseInt(limit as string) : 1000, 10000);
+    const edgeCap = Math.min(Math.max(maxNodes * 2, 500), 15000);
+
+    const parts: Array<{
+      nodes: GraphNodeDto[];
+      edges: { source: string; target: string; type: string }[];
+    }> = [];
+    for (const repo of targetRepos) {
+      try {
+        const part = await loadGraphForRepoPath(
+          storageManager,
+          repo.path,
+          maxNodes,
+          edgeCap,
+        );
+        parts.push(part);
+      } catch (storageError: any) {
+        console.error(
+          "Storage error loading repo graph:",
+          repo.id,
+          storageError.message,
+        );
+      }
+    }
+
+    const merged = mergeGraphParts(parts);
+    const filtered = applyNodeTypeFilter(merged.nodes, merged.edges, nodeTypes);
+    return res.json({ nodes: filtered.nodes, edges: filtered.edges });
   } catch (error: any) {
     console.error("Error fetching graph:", error.message);
-    res
+    return res
       .status(500)
       .json({ error: `Failed to fetch graph data: ${error.message}` });
   }
+}
+
+graphRouter.get("/", async (req, res) => {
+  return handleGraphRequest(req, res);
+});
+
+graphRouter.get("/:repoId", async (req, res) => {
+  return handleGraphRequest(req, res, req.params.repoId);
 });

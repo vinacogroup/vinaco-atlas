@@ -8,6 +8,8 @@ import { queryRouter } from "./routes/query.js";
 import { analyticsRouter } from "./routes/analytics.js";
 import { analyticsConfigRouter } from "./routes/analytics-config.js";
 import { repoPortfolioRouter } from "./routes/repo-portfolio.js";
+import { realtimeLogsRouter } from "./routes/realtime-logs.js";
+import { initRealtimeLogsWebSocket } from "./ws/realtime-logs-ws.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,6 +40,7 @@ export async function createApp(
   app.use("/api/analytics", analyticsRouter);
   app.use("/api/analytics-config", analyticsConfigRouter);
   app.use("/api/repo-portfolio", repoPortfolioRouter);
+  app.use("/api/realtime-logs", realtimeLogsRouter);
 
   app.get("/health", (req, res) => {
     res.json({ status: "ok" });
@@ -86,6 +89,8 @@ async function startServer() {
     const server = app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
     });
+
+    initRealtimeLogsWebSocket(server);
 
     server.on("error", (err) => {
       console.error("Server error:", err);

@@ -15,6 +15,8 @@ import {
   renameTool,
   policyExecuteTool,
 } from "./tools/index.js";
+import { realtimeLogBus } from "../analytics/RealtimeLogBus.js";
+import { markMCPClientSeen } from "./presence.js";
 
 type ToolHandler = (args: any) => Promise<any>;
 
@@ -200,8 +202,40 @@ export async function startMCPServer() {
     const name = request.params?.name;
     const args = request.params?.arguments || {};
     const tool = name ? TOOL_REGISTRY[name] : undefined;
+    const presenceClientId =
+      args.sessionId || args.taskId || `tool-${name || "unknown"}`;
+    const startTime = Date.now();
+    const requestId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+    await markMCPClientSeen(presenceClientId);
+
+    realtimeLogBus.publish({
+      timestamp: new Date().toISOString(),
+      requestId,
+      tool: name || "unknown",
+      status: "received",
+      sessionId: args.sessionId,
+      taskId: args.taskId,
+      repoId: args.repo,
+      intent: args.intent,
+      endState: args.endState,
+    });
 
     if (!tool) {
+      realtimeLogBus.publish({
+        timestamp: new Date().toISOString(),
+        requestId,
+        tool: name || "unknown",
+        status: "error",
+        durationMs: Date.now() - startTime,
+        sessionId: args.sessionId,
+        taskId: args.taskId,
+        repoId: args.repo,
+        intent: args.intent,
+        endState: args.endState,
+        errorMessage: `Unknown tool: ${name}`,
+      });
+
       return {
         isError: true,
         content: [{ type: "text", text: `Unknown tool: ${name}` }],
@@ -210,10 +244,37 @@ export async function startMCPServer() {
 
     try {
       const result = await tool.handler(args);
+      realtimeLogBus.publish({
+        timestamp: new Date().toISOString(),
+        requestId,
+        tool: name,
+        status: "success",
+        durationMs: Date.now() - startTime,
+        sessionId: args.sessionId,
+        taskId: args.taskId,
+        repoId: args.repo,
+        intent: args.intent,
+        endState: args.endState,
+      });
+
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
       };
     } catch (error: any) {
+      realtimeLogBus.publish({
+        timestamp: new Date().toISOString(),
+        requestId,
+        tool: name,
+        status: "error",
+        durationMs: Date.now() - startTime,
+        sessionId: args.sessionId,
+        taskId: args.taskId,
+        repoId: args.repo,
+        intent: args.intent,
+        endState: args.endState,
+        errorMessage: error?.message || String(error),
+      });
+
       return {
         isError: true,
         content: [

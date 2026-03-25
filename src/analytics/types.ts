@@ -18,6 +18,22 @@ export interface AnalyticsEvent {
   errorMessage?: string;
 }
 
+export type MCPRequestLifecycleStatus = "received" | "success" | "error";
+
+export interface MCPRequestLogEntry {
+  timestamp: string;
+  requestId: string;
+  tool: string;
+  status: MCPRequestLifecycleStatus;
+  durationMs?: number;
+  sessionId?: string;
+  taskId?: string;
+  repoId?: string;
+  intent?: string;
+  endState?: "resolved" | "unresolved";
+  errorMessage?: string;
+}
+
 export interface LegacyAnalyticsSummary {
   totalQueries: number;
   totalTokensSaved: number;
@@ -82,7 +98,13 @@ export interface CommercialAnalyticsSummary {
 
 export interface AnalyticsResponse extends LegacyAnalyticsSummary {
   period: AnalyticsPeriod;
+  legacy: LegacyAnalyticsSummary;
   commercial: CommercialAnalyticsSummary;
+  performance?: ToolPerformanceSummary[];
+  meta: {
+    schemaVersion: "v2-transition";
+    generatedAt: string;
+  };
 }
 
 export interface AnalyticsConfig {

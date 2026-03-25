@@ -7,6 +7,7 @@ import {
   LegacyAnalyticsSummary,
   ToolPerformanceSummary,
 } from "./types.js";
+import { markMCPClientSeen } from "../mcp/presence.js";
 
 interface AggregateResult {
   legacy: LegacyAnalyticsSummary;
@@ -53,12 +54,19 @@ export class EventLogger {
 
     try {
       await fs.appendFile(this.logPath, JSON.stringify(logEntry) + "\n");
+      const presenceClientId = logEntry.sessionId || logEntry.taskId;
+      if (presenceClientId) {
+        await markMCPClientSeen(presenceClientId);
+      }
     } catch (error) {
       console.error("Failed to log analytics event:", error);
     }
   }
 
-  async aggregate(period: AnalyticsPeriod = "week"): Promise<AggregateResult> {
+  async aggregate(
+    period: AnalyticsPeriod = "week",
+    repoId?: string,
+  ): Promise<AggregateResult> {
     if (!this.initialized) {
       await this.initialize();
     }
@@ -107,7 +115,15 @@ export class EventLogger {
 
       const filteredEvents = events.filter((event) => {
         const eventDate = new Date(event.timestamp);
-        return eventDate >= cutoffDate;
+        if (eventDate < cutoffDate) {
+          return false;
+        }
+
+        if (!repoId) {
+          return true;
+        }
+
+        return event.repoId === repoId;
       });
 
       const totalQueries = filteredEvents.length;
@@ -174,8 +190,9 @@ export class EventLogger {
 
   async aggregatePerformance(
     period: AnalyticsPeriod = "week",
+    repoId?: string,
   ): Promise<ToolPerformanceSummary[]> {
-    const aggregated = await this.aggregate(period);
+    const aggregated = await this.aggregate(period, repoId);
     const byTool = new Map<string, AnalyticsEvent[]>();
 
     for (const event of aggregated.events) {
@@ -223,6 +240,40 @@ export class EventLogger {
         } satisfies ToolPerformanceSummary;
       })
       .sort((a, b) => b.totalCalls - a.totalCalls);
+  }
+
+  async readRecentEvents(limit = 200): Promise<AnalyticsEvent[]> {
+    if (!this.initialized) {
+      await this.initialize();
+    }
+
+    try {
+      const content = await fs.readFile(this.logPath, "utf-8");
+      const lines = content
+        .trim()
+        .split("\n")
+        .filter((line) => line.trim() !== "");
+
+      if (lines.length === 0) {
+        return [];
+      }
+
+      const events: AnalyticsEvent[] = lines
+        .map((line) => {
+          try {
+            return JSON.parse(line) as AnalyticsEvent;
+          } catch {
+            return null;
+          }
+        })
+        .filter((event): event is AnalyticsEvent => event !== null);
+
+      const safeLimit = Math.max(1, Math.min(limit, 1000));
+      return events.slice(-safeLimit);
+    } catch (error) {
+      console.error("Failed to read recent analytics events:", error);
+      return [];
+    }
   }
 
   async clearOldLogs(daysToKeep: number = 30) {

@@ -4,20 +4,21 @@ import { RepoPortfolioItem } from "../../types/graph";
 
 interface RepoPortfolioProps {
   period: string;
+  repoId?: string;
 }
 
-export function RepoPortfolio({ period }: RepoPortfolioProps) {
+export function RepoPortfolio({ period, repoId }: RepoPortfolioProps) {
   const [data, setData] = useState<RepoPortfolioItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
     apiService
-      .getRepoPortfolio(period)
+      .getRepoPortfolio(period, repoId)
       .then((response) => setData(response.repos || []))
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [period]);
+  }, [period, repoId]);
 
   if (loading) {
     return (

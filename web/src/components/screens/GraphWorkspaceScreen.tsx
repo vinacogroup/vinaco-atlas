@@ -4,7 +4,7 @@ import { NodeFilter } from "../NodeFilter/NodeFilter";
 import { SearchBar } from "../SearchBar/SearchBar";
 
 interface GraphWorkspaceScreenProps {
-  repoId: string;
+  repoId?: string;
   nodes: GraphNode[];
   edges: Array<{
     source: string | GraphNode;

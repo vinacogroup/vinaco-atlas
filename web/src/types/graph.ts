@@ -26,6 +26,11 @@ export interface Repo {
   fileCount: number;
 }
 
+export interface RepoScopeOption {
+  id: string;
+  name: string;
+}
+
 export interface QueryResult {
   id: string;
   name: string;
@@ -116,6 +121,38 @@ export interface ToolPerformanceSummary {
   avgTokensSaved: number;
   totalTokensSaved: number;
   resolvedRate: number;
+}
+
+export type MCPRequestLifecycleStatus = "received" | "success" | "error";
+
+export interface MCPRequestLogEntry {
+  timestamp: string;
+  requestId: string;
+  tool: string;
+  status: MCPRequestLifecycleStatus;
+  durationMs?: number;
+  sessionId?: string;
+  taskId?: string;
+  repoId?: string;
+  intent?: string;
+  endState?: "resolved" | "unresolved";
+  errorMessage?: string;
+}
+
+export interface RealtimeLogMetrics {
+  legacySse?: {
+    activeConnections: number;
+    maxConnections: number;
+    totalAcceptedConnections: number;
+    totalRejectedConnections: number;
+    totalClosedConnections: number;
+  };
+  websocket: {
+    activeConnections: number;
+  };
+  mcp: {
+    connectedClients: number;
+  };
 }
 
 export interface Analytics {

@@ -6,20 +6,22 @@ import { NodeDetailPanel } from "./components/NodeDetailPanel/NodeDetailPanel";
 import { RepoPortfolio } from "./components/RepoPortfolio/RepoPortfolio";
 import { RepoSelector } from "./components/RepoSelector/RepoSelector";
 import { GraphWorkspaceScreen } from "./components/screens/GraphWorkspaceScreen";
+import { RealtimeLogsPanel } from "./components/AnalyticsDashboard/RealtimeLogsPanel";
 import { useForceGraph } from "./components/ForceGraph/useForceGraph";
-import { GraphNode, QueryResult, Repo } from "./types/graph";
+import { GraphNode, QueryResult, RepoScopeOption } from "./types/graph";
 
-type AppView = "graph" | "dashboard" | "portfolio" | "config";
+type AppView = "graph" | "dashboard" | "portfolio" | "config" | "logs";
 
 const titleByView: Record<AppView, string> = {
   graph: "Graph Workspace",
   dashboard: "Commercial Dashboard",
   portfolio: "Repo Portfolio",
   config: "Analytics Config",
+  logs: "Realtime Logs",
 };
 
 export default function App() {
-  const [repo, setRepo] = useState<Repo | null>(null);
+  const [repo, setRepo] = useState<RepoScopeOption | null>(null);
   const [view, setView] = useState<AppView>("dashboard");
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
   const [searchResults, setSearchResults] = useState<QueryResult[]>([]);
@@ -32,10 +34,10 @@ export default function App() {
   const { nodes, edges, loading, loadGraph } = useForceGraph();
 
   const handleRepoSelect = useCallback(
-    (selectedRepo: Repo) => {
+    (selectedRepo: RepoScopeOption | null) => {
       setRepo(selectedRepo);
       setSelectedNode(null);
-      loadGraph(selectedRepo.id, filters);
+      loadGraph(selectedRepo?.id, filters);
     },
     [filters, loadGraph],
   );
@@ -43,7 +45,7 @@ export default function App() {
   const handleFilterChange = useCallback(
     (nextFilters: string[]) => {
       setFilters(nextFilters);
-      if (repo) loadGraph(repo.id, nextFilters);
+      loadGraph(repo?.id, nextFilters);
     },
     [repo, loadGraph],
   );
@@ -90,7 +92,7 @@ export default function App() {
         <main className="flex-1 overflow-hidden">
           {view === "dashboard" && (
             <div className="h-full overflow-y-auto p-4">
-              <AnalyticsDashboard />
+              <AnalyticsDashboard repoId={repo?.id} />
             </div>
           )}
 
@@ -109,13 +111,19 @@ export default function App() {
 
           {view === "portfolio" && (
             <div className="h-full overflow-y-auto p-4">
-              <RepoPortfolio period="week" />
+              <RepoPortfolio period="week" repoId={repo?.id} />
             </div>
           )}
 
           {view === "config" && (
             <div className="h-full overflow-y-auto p-4">
               <AnalyticsConfigPanel />
+            </div>
+          )}
+
+          {view === "logs" && (
+            <div className="h-full overflow-y-auto p-4">
+              <RealtimeLogsPanel />
             </div>
           )}
         </main>

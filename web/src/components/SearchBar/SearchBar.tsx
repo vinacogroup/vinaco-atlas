@@ -3,7 +3,7 @@ import { apiService } from "../../services/api";
 import { QueryResult } from "../../types/graph";
 
 interface SearchBarProps {
-  repoId: string;
+  repoId?: string;
   onResults: (results: QueryResult[]) => void;
 }
 
@@ -15,7 +15,7 @@ export function SearchBar({ repoId, onResults }: SearchBarProps) {
   const [loading, setLoading] = useState(false);
 
   const handleSearch = useCallback(async () => {
-    if (!query.trim() || !repoId) return;
+    if (!query.trim()) return;
     setLoading(true);
     try {
       const data = await apiService.search(query, repoId, 10);
@@ -44,13 +44,12 @@ export function SearchBar({ repoId, onResults }: SearchBarProps) {
         onKeyDown={handleKeyDown}
         placeholder="Search symbols…"
         className={inputClassName}
-        disabled={!repoId}
         autoComplete="off"
       />
       <button
         type="button"
         onClick={handleSearch}
-        disabled={loading || !query.trim() || !repoId}
+        disabled={loading || !query.trim()}
         className="cursor-pointer rounded-md border border-cyan-400/40 bg-cyan-500/15 px-4 py-2 text-sm font-medium text-cyan-100 shadow-[0_0_20px_rgba(34,211,238,0.12)] transition-colors hover:border-cyan-300/60 hover:bg-cyan-500/25 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
       >
         {loading ? "Searching…" : "Search"}

@@ -1,17 +1,17 @@
-import { useState, useEffect, useRef } from 'react';
-import { apiService } from '../../services/api';
-import { Repo } from '../../types/graph';
+import { useState, useEffect, useRef } from "react";
+import { apiService } from "../../services/api";
+import { Repo, RepoScopeOption } from "../../types/graph";
 
 interface RepoSelectorProps {
-  onSelect: (repo: Repo) => void;
+  onSelect: (repo: RepoScopeOption | null) => void;
 }
 
 const selectClassName =
-  'cursor-pointer rounded-md border border-cyan-500/35 bg-[var(--color-neon-elevated)] px-3 py-2 text-sm text-slate-100 shadow-[0_0_16px_rgba(34,211,238,0.08)] transition-colors hover:border-cyan-400/50 hover:bg-[var(--color-neon-surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-neon-bg)] disabled:cursor-not-allowed disabled:opacity-60';
+  "cursor-pointer rounded-md border border-cyan-500/35 bg-[var(--color-neon-elevated)] px-3 py-2 text-sm text-slate-100 shadow-[0_0_16px_rgba(34,211,238,0.08)] transition-colors hover:border-cyan-400/50 hover:bg-[var(--color-neon-surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-neon-bg)] disabled:cursor-not-allowed disabled:opacity-60";
 
 export function RepoSelector({ onSelect }: RepoSelectorProps) {
   const [repos, setRepos] = useState<Repo[]>([]);
-  const [selected, setSelected] = useState<string>('');
+  const [selected, setSelected] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -20,13 +20,11 @@ export function RepoSelector({ onSelect }: RepoSelectorProps) {
     let cancelled = false;
     apiService
       .getRepos()
-      .then(data => {
+      .then((data) => {
         if (cancelled) return;
         setRepos(data.repos || []);
-        if (data.repos && data.repos.length > 0) {
-          setSelected(data.repos[0].id);
-          onSelectRef.current(data.repos[0]);
-        }
+        setSelected("__all__");
+        onSelectRef.current(null);
       })
       .catch(console.error)
       .finally(() => {
@@ -40,7 +38,13 @@ export function RepoSelector({ onSelect }: RepoSelectorProps) {
   const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const value = e.target.value;
     setSelected(value);
-    const repo = repos.find(r => r.id === value);
+
+    if (value === "__all__") {
+      onSelect(null);
+      return;
+    }
+
+    const repo = repos.find((r) => r.id === value);
     if (repo) onSelect(repo);
   };
 
@@ -68,7 +72,8 @@ export function RepoSelector({ onSelect }: RepoSelectorProps) {
       className={selectClassName}
       aria-label="Select repository"
     >
-      {repos.map(repo => (
+      <option value="__all__">All repositories</option>
+      {repos.map((repo) => (
         <option key={repo.id} value={repo.id}>
           {repo.name} ({repo.symbolCount} symbols)
         </option>
