@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import { analyzeCommand, listCommand, statusCommand, mcpCommand, initCommand } from './commands/index.js';
+import { serveCommand } from './commands/serve.js';
 
 const program = new Command();
 
@@ -30,6 +31,13 @@ program
   .command('mcp')
   .description('Start MCP server')
   .action(mcpCommand);
+
+program
+  .command('serve')
+  .description('Start HTTP server and open web dashboard')
+  .option('-p, --port <port>', 'Port number', '3000')
+  .option('--no-open', 'Do not open browser automatically')
+  .action((options) => serveCommand(options));
 
 program
   .command('init')

@@ -6,6 +6,7 @@ import { GraphBuilder } from "../../graph/GraphBuilder.js";
 import { StorageManager } from "../../graph/storage/StorageManager.js";
 import { startMCPServer } from "../../mcp/server.js";
 export { initCommand } from './init.js';
+export { serveCommand } from './serve.js';
 
 export async function analyzeCommand(path: string, options: any) {
   console.log(`🔍 Analyzing ${path}...`);

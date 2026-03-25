@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Orbitron", ui-sans-serif, system-ui, sans-serif;
+  --font-mono-ui: "JetBrains Mono", ui-monospace, monospace;
+  --color-neon-bg: #05050a;
+  --color-neon-surface: #0c0c14;
+  --color-neon-elevated: #12121f;
+  --color-neon-cyan: #22d3ee;
+  --color-neon-magenta: #e879f9;
+  --color-neon-green: #4ade80;
+  --color-neon-amber: #fbbf24;
+  --color-neon-pink: #f472b6;
+}
+
+@layer base {
+  html {
+    @apply antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-neon-bg);
+    color: #e2e8f0;
+    font-family: var(--font-mono-ui);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility neon-panel {
+  background-color: color-mix(in srgb, var(--color-neon-surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-neon-cyan) 28%, transparent);
+  border-radius: 0.5rem;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-neon-cyan) 8%, transparent),
+    0 0 24px color-mix(in srgb, var(--color-neon-cyan) 6%, transparent);
+}
+
+@utility neon-grid-bg {
+  background-color: var(--color-neon-bg);
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--color-neon-cyan) 4%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-neon-cyan) 4%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 40px 40px;
+}
+
+@utility text-glow-cyan {
+  text-shadow:
+    0 0 12px color-mix(in srgb, var(--color-neon-cyan) 45%, transparent),
+    0 0 28px color-mix(in srgb, var(--color-neon-cyan) 18%, transparent);
+}
