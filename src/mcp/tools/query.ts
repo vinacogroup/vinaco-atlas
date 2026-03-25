@@ -21,11 +21,13 @@ export async function queryTool(params: {
     await eventLogger.log({
       tool: "query",
       success: false,
+      phase: "error",
       durationMs: duration,
       repoId: params.repo,
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
     });
     return {
       error: "Query parameter is required and must be a string",
@@ -42,11 +44,13 @@ export async function queryTool(params: {
     await eventLogger.log({
       tool: "query",
       success: false,
+      phase: "error",
       durationMs: duration,
       repoId: params.repo,
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
     });
     return {
       error: "Limit must be a number between 1 and 100",
@@ -94,10 +98,12 @@ export async function queryTool(params: {
       repoId: params.repo,
       tokensSaved: calculateTokensSaved(nodes),
       success: true,
+      phase: "success",
       durationMs: duration,
       sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
       resultCount: nodes.length,
       expansionDepth: 3,
     });
@@ -122,10 +128,12 @@ export async function queryTool(params: {
       intent: intent.toString(),
       repoId: params.repo,
       success: false,
+      phase: "error",
       durationMs: duration,
       sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
       errorType: "query_execution_error",
       errorMessage: error.message,
     });

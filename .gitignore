@@ -5,3 +5,6 @@ dist/
 .env
 .code-atlas/
 *.db
+.opencode/
+.cursor/
+.claude/

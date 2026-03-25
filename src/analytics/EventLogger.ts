@@ -47,8 +47,29 @@ export class EventLogger {
       await this.initialize();
     }
 
+    const normalizedSessionId =
+      typeof event.sessionId === "string" && event.sessionId.trim().length > 0
+        ? event.sessionId.trim()
+        : "system";
+    const normalizedRepoId =
+      typeof event.repoId === "string" && event.repoId.trim().length > 0
+        ? event.repoId.trim()
+        : "global";
+
     const logEntry: AnalyticsEvent = {
       ...event,
+      sessionId: normalizedSessionId,
+      repoId: normalizedRepoId,
+      requestId:
+        event.requestId ||
+        event.taskId ||
+        `${event.tool}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+      phase: event.phase ?? (event.success ? "success" : "error"),
+      source: event.source ?? "mcp",
+      runtime: event.runtime ?? {
+        pid: process.pid,
+        host: os.hostname(),
+      },
       timestamp: new Date().toISOString(),
     };
 

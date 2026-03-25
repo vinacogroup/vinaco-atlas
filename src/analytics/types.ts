@@ -16,6 +16,13 @@ export interface AnalyticsEvent {
   cacheHit?: boolean;
   errorType?: string;
   errorMessage?: string;
+  requestId?: string;
+  phase?: "received" | "success" | "error";
+  source?: "mcp" | "api" | "cli" | "ws-sync";
+  runtime?: {
+    pid: number;
+    host: string;
+  };
 }
 
 export type MCPRequestLifecycleStatus = "received" | "success" | "error";

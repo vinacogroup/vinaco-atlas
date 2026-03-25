@@ -26,6 +26,9 @@ type PersistedAnalyticsLogEvent = {
   endState?: "resolved" | "unresolved";
   success?: boolean;
   errorMessage?: string;
+  requestId?: string;
+  phase?: "received" | "success" | "error";
+  source?: "mcp" | "api" | "cli" | "ws-sync";
 };
 
 function normalizeFilters(query: Record<string, unknown>): RealtimeLogFilters {
@@ -61,15 +64,16 @@ function mapAnalyticsEventToRealtimeLog(
   return {
     timestamp: event.timestamp,
     requestId:
+      event.requestId ||
       event.taskId ||
       event.sessionId ||
       `${event.tool}-${event.timestamp}-${index}`,
     tool: event.tool,
-    status,
+    status: event.phase === "received" ? "received" : status,
     durationMs: event.durationMs,
-    sessionId: event.sessionId,
+    sessionId: event.sessionId || "system",
     taskId: event.taskId,
-    repoId: event.repoId,
+    repoId: event.repoId || "global",
     intent: event.intent,
     endState: event.endState,
     errorMessage: event.errorMessage,
@@ -91,6 +95,11 @@ function applyFilters(
 }
 
 realtimeLogsRouter.get("/", async (req, res) => {
+  const includeHistory = req.query.includeHistory === "true";
+  if (!includeHistory) {
+    return res.json({ logs: [] });
+  }
+
   const limitParam = Number(req.query.limit || 50);
   const limit = Number.isFinite(limitParam)
     ? Math.min(Math.max(limitParam, 1), 500)

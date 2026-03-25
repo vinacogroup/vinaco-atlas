@@ -3,7 +3,7 @@
 ## Overview
 
 Priority: P1  
-Status: Pending  
+Status: In Progress  
 Effort: 10h
 
 Build backend metric model and API contract for commercialization dashboard without breaking current clients.
@@ -65,11 +65,11 @@ Create:
 
 ## Todo List
 
-- [ ] Define analytics DTOs and formula constants
-- [ ] Implement `CommercialMetricsService`
-- [ ] Integrate service in analytics route
-- [ ] Add transition response shape
-- [ ] Add unit tests for metric math
+- [x] Define analytics DTOs and formula constants
+- [x] Implement `CommercialMetricsService`
+- [x] Integrate service in analytics route
+- [x] Add transition response shape
+- [x] Add unit tests for metric math
 
 ## Success Criteria
 
@@ -89,4 +89,5 @@ Create:
 
 ## Next Steps
 
-Proceed to Phase 2 after API contract frozen and typed in frontend.
+- Freeze and publish transition API contract details to frontend integration notes.
+- Proceed to Phase 2 after frontend types/components consume `legacy + commercial + meta` contract.

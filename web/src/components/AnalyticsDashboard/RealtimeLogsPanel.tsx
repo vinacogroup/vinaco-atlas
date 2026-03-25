@@ -19,7 +19,14 @@ function statusTone(status: MCPRequestLifecycleStatus): string {
 
 function timeDisplay(timestamp: string): string {
   const date = new Date(timestamp);
-  return Number.isNaN(date.getTime()) ? "-" : date.toLocaleTimeString();
+  return Number.isNaN(date.getTime())
+    ? "-"
+    : date.toLocaleTimeString("en-GB", {
+        hour12: false,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
 }
 
 function durationDisplay(durationMs?: number): string {
@@ -33,7 +40,10 @@ function normalizedLine(entry: MCPRequestLogEntry): string {
   const parts = [
     `[${timeDisplay(entry.timestamp)}]`,
     `[${level}]`,
+    `[phase=${entry.phase || entry.status}]`,
+    `[src=${entry.source || "mcp"}]`,
     entry.tool,
+    `req=${entry.requestId || "-"}`,
     `session=${entry.sessionId || "-"}`,
     `repo=${entry.repoId || "-"}`,
     `duration=${durationDisplay(entry.durationMs)}`,
@@ -59,6 +69,7 @@ export function RealtimeLogsPanel() {
   const [repoFilter, setRepoFilter] = useState("");
   const [autoScroll, setAutoScroll] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [includeHistory, setIncludeHistory] = useState(false);
   const [buffered, setBuffered] = useState<MCPRequestLogEntry[]>([]);
   const viewportRef = useRef<HTMLDivElement | null>(null);
 
@@ -89,6 +100,7 @@ export function RealtimeLogsPanel() {
       status: statusFilter === "all" ? undefined : statusFilter,
       sessionId: sessionFilter.trim() || undefined,
       repoId: repoFilter.trim() || undefined,
+      includeHistory,
     };
 
     setStreamStatus("connecting");
@@ -148,7 +160,14 @@ export function RealtimeLogsPanel() {
       disposed = true;
       socket?.close();
     };
-  }, [toolFilter, statusFilter, sessionFilter, repoFilter, paused]);
+  }, [
+    toolFilter,
+    statusFilter,
+    sessionFilter,
+    repoFilter,
+    paused,
+    includeHistory,
+  ]);
 
   const terminalLines = useMemo(
     () => logs.slice(0, 300).map(normalizedLine),
@@ -158,9 +177,20 @@ export function RealtimeLogsPanel() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-slate-300">
-          Realtime MCP Trace
-        </h3>
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-medium text-slate-300">
+            Realtime MCP Trace
+          </h3>
+          <span
+            className={`rounded border px-2 py-0.5 text-[10px] uppercase tracking-wide ${
+              includeHistory
+                ? "border-amber-400/50 bg-amber-500/10 text-amber-200"
+                : "border-emerald-400/50 bg-emerald-500/10 text-emerald-200"
+            }`}
+          >
+            {includeHistory ? "History replay mode" : "Live-only mode"}
+          </span>
+        </div>
         <div className="flex items-center gap-2 text-xs">
           <button
             type="button"
@@ -186,6 +216,17 @@ export function RealtimeLogsPanel() {
           >
             {autoScroll ? "Auto-scroll on" : "Auto-scroll off"}
           </button>
+          <button
+            type="button"
+            onClick={() => setIncludeHistory((state) => !state)}
+            className={`rounded border px-2 py-1 ${
+              includeHistory
+                ? "border-amber-400/50 bg-amber-500/10 text-amber-200"
+                : "border-cyan-500/35 bg-neon-elevated text-slate-200"
+            }`}
+          >
+            {includeHistory ? "Disable history" : "Enable history"}
+          </button>
           <span
             className={`uppercase ${
               streamStatus === "live"
@@ -198,6 +239,12 @@ export function RealtimeLogsPanel() {
             {streamStatus}
           </span>
         </div>
+      </div>
+
+      <div className="rounded border border-cyan-500/20 bg-neon-elevated/30 px-3 py-2 text-[11px] text-slate-300">
+        {includeHistory
+          ? "History replay is enabled: old entries from analytics.log are shown together with live stream."
+          : "Live-only mode: historical entries are hidden to reduce stale/test noise. Only fresh runtime events are shown."}
       </div>
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-4">

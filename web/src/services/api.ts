@@ -118,17 +118,16 @@ export const apiService = {
     status?: "received" | "success" | "error";
     sessionId?: string;
     repoId?: string;
+    includeHistory?: boolean;
   }) => {
     const search = new URLSearchParams();
     if (params?.tool) search.set("tool", params.tool);
     if (params?.status) search.set("status", params.status);
     if (params?.sessionId) search.set("sessionId", params.sessionId);
     if (params?.repoId) search.set("repoId", params.repoId);
+    if (params?.includeHistory) search.set("includeHistory", "true");
 
-    const protocol = window.location.protocol === "https:" ? "wss" : "ws";
     const suffix = search.toString();
-    return suffix
-      ? `${protocol}://${window.location.host}/ws/realtime-logs?${suffix}`
-      : `${protocol}://${window.location.host}/ws/realtime-logs`;
+    return suffix ? `/ws/realtime-logs?${suffix}` : "/ws/realtime-logs";
   },
 };

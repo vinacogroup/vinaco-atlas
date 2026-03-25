@@ -1,7 +1,7 @@
 ---
 title: "Commercial Dashboard Implementation Plan"
 description: "Implement commercialization-focused dashboard metrics, APIs, and UI flows for CodeAtlas web app"
-status: pending
+status: in_progress
 priority: P1
 effort: 36h
 branch: master
@@ -36,12 +36,12 @@ Out of scope (this plan):
 
 ## Implementation Phases
 
-| #   | Phase                                 | Status  | Effort | Link                                                          |
-| --- | ------------------------------------- | ------- | ------ | ------------------------------------------------------------- |
-| 1   | Metrics foundation + API contract     | Pending | 10h    | [phase-01](./phase-01-metrics-foundation-and-api-contract.md) |
-| 2   | Dashboard UX refactor (value cockpit) | Pending | 12h    | [phase-02](./phase-02-dashboard-ux-value-cockpit.md)          |
-| 3   | Config + repo portfolio surfaces      | Pending | 8h     | [phase-03](./phase-03-config-and-repo-portfolio.md)           |
-| 4   | Hardening, testing, rollout           | Pending | 6h     | [phase-04](./phase-04-hardening-testing-and-rollout.md)       |
+| #   | Phase                                 | Status      | Effort | Link                                                          |
+| --- | ------------------------------------- | ----------- | ------ | ------------------------------------------------------------- |
+| 1   | Metrics foundation + API contract     | In Progress | 10h    | [phase-01](./phase-01-metrics-foundation-and-api-contract.md) |
+| 2   | Dashboard UX refactor (value cockpit) | Pending     | 12h    | [phase-02](./phase-02-dashboard-ux-value-cockpit.md)          |
+| 3   | Config + repo portfolio surfaces      | Pending     | 8h     | [phase-03](./phase-03-config-and-repo-portfolio.md)           |
+| 4   | Hardening, testing, rollout           | Pending     | 6h     | [phase-04](./phase-04-hardening-testing-and-rollout.md)       |
 
 ## Dependencies
 
@@ -76,3 +76,14 @@ Mitigation:
 1. Final formula details for `TaskAcceleration` and `ReliabilityConfidence`.
 2. Default target thresholds by maturity stage (new vs advanced users).
 3. Whether config settings are global, per-repo, or per-user in v1.
+
+## Progress Notes
+
+- Completed in this execution window:
+  - Transition analytics response envelope with explicit `legacy`, `commercial`, `performance`, and `meta` fields.
+  - Typed response contract updates in `src/analytics/types.ts`.
+  - Deterministic response builder extraction in `src/server/routes/analytics.ts`.
+  - Unit coverage for transition response envelope in `tests/unit/analytics/analytics-route-response.test.ts`.
+  - Build and full unit test verification green.
+- Remaining for Phase 1 closure:
+  - Resolve unresolved formula/threshold/config-scope decisions and document final contract assumptions.

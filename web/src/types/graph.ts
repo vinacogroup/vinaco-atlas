@@ -137,6 +137,8 @@ export interface MCPRequestLogEntry {
   intent?: string;
   endState?: "resolved" | "unresolved";
   errorMessage?: string;
+  phase?: "received" | "success" | "error";
+  source?: "mcp" | "api" | "cli" | "ws-sync";
 }
 
 export interface RealtimeLogMetrics {

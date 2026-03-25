@@ -10,6 +10,7 @@ interface WSClientContext {
     status?: MCPRequestLogEntry["status"];
     sessionId?: string;
     repoId?: string;
+    includeHistory?: boolean;
   };
 }
 
@@ -35,12 +36,14 @@ function parseFilters(req: IncomingMessage): WSClientContext["filters"] {
       : undefined;
   const sessionId = url.searchParams.get("sessionId") || undefined;
   const repoId = url.searchParams.get("repoId") || undefined;
+  const includeHistory = url.searchParams.get("includeHistory") === "true";
 
   return {
     tool: tool?.trim().toLowerCase() || undefined,
     status,
     sessionId: sessionId?.trim() || undefined,
     repoId: repoId?.trim() || undefined,
+    includeHistory,
   };
 }
 
@@ -100,15 +103,16 @@ async function syncAndBroadcastFromPersistence() {
         return {
           timestamp: event.timestamp,
           requestId:
+            event.requestId ||
             event.taskId ||
             event.sessionId ||
             `${event.tool}-${event.timestamp}-${index}`,
           tool: event.tool,
           status,
           durationMs: event.durationMs,
-          sessionId: event.sessionId,
+          sessionId: event.sessionId || "system",
           taskId: event.taskId,
-          repoId: event.repoId,
+          repoId: event.repoId || "global",
           intent: event.intent,
           endState: event.endState,
           errorMessage: event.errorMessage,
@@ -180,37 +184,37 @@ export function initRealtimeLogsWebSocket(server: import("http").Server) {
     clients.add(context);
     startSyncLoopIfNeeded();
 
-    const recentEvents = await eventLogger.readRecentEvents(200);
-    const snapshot = recentEvents
-      .filter(
-        (event) => typeof event.tool === "string" && event.tool.length > 0,
-      )
-      .map((event, index): MCPRequestLogEntry => {
-        const status: MCPRequestLogEntry["status"] =
-          event.success === false ? "error" : "success";
-        const entry: MCPRequestLogEntry = {
-          timestamp: event.timestamp,
-          requestId:
-            event.taskId ||
-            event.sessionId ||
-            `${event.tool}-${event.timestamp}-${index}`,
-          tool: event.tool,
-          status,
-          durationMs: event.durationMs,
-          sessionId: event.sessionId,
-          taskId: event.taskId,
-          repoId: event.repoId,
-          intent: event.intent,
-          endState: event.endState,
-          errorMessage: event.errorMessage,
-        };
-        trackSyncedKey(toEntryKey(entry));
-        return entry;
-      })
-
-      .filter((entry) => matchesFilters(entry, context.filters))
-      .slice(-100)
-      .reverse();
+    const snapshot = context.filters.includeHistory
+      ? (await eventLogger.readRecentEvents(200))
+          .filter(
+            (event) => typeof event.tool === "string" && event.tool.length > 0,
+          )
+          .map((event, index): MCPRequestLogEntry => {
+            const status: MCPRequestLogEntry["status"] =
+              event.success === false ? "error" : "success";
+            const entry: MCPRequestLogEntry = {
+              timestamp: event.timestamp,
+              requestId:
+                event.taskId ||
+                event.sessionId ||
+                `${event.tool}-${event.timestamp}-${index}`,
+              tool: event.tool,
+              status,
+              durationMs: event.durationMs,
+              sessionId: event.sessionId || "system",
+              taskId: event.taskId,
+              repoId: event.repoId || "global",
+              intent: event.intent,
+              endState: event.endState,
+              errorMessage: event.errorMessage,
+            };
+            trackSyncedKey(toEntryKey(entry));
+            return entry;
+          })
+          .filter((entry) => matchesFilters(entry, context.filters))
+          .slice(-100)
+          .reverse()
+      : [];
 
     sendJson(ws, { type: "snapshot", logs: snapshot });
 
