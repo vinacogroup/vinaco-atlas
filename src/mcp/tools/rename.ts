@@ -9,6 +9,10 @@ export async function renameTool(params: {
   newName: string;
   repo?: string;
   dryRun?: boolean;
+  intent?: string;
+  sessionId?: string;
+  taskId?: string;
+  endState?: "resolved" | "unresolved";
 }) {
   const startTime = Date.now();
 
@@ -29,9 +33,15 @@ export async function renameTool(params: {
       const duration = Date.now() - startTime;
       await eventLogger.log({
         tool: "rename",
+        intent: params.intent,
         repoId: params.repo,
         success: false,
         durationMs: duration,
+        sessionId: params.sessionId,
+        taskId: params.taskId,
+        endState: params.endState,
+        errorType: "symbol_not_found",
+        errorMessage: "Symbol not found",
       });
       return {
         error: "Symbol not found",
@@ -54,11 +64,16 @@ export async function renameTool(params: {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "rename",
-      intent: "REFACTOR",
+      intent: params.intent,
       repoId: params.repo,
       tokensSaved: filesAffected.size * 50,
       success: true,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      resultCount: filesAffected.size,
+      expansionDepth: 1,
     });
 
     return {
@@ -72,9 +87,15 @@ export async function renameTool(params: {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "rename",
+      intent: params.intent,
       repoId: params.repo,
       success: false,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      errorType: "rename_error",
+      errorMessage: error.message,
     });
     throw error;
   }

@@ -3,7 +3,14 @@ import { EventLogger } from "../../analytics/EventLogger.js";
 
 const eventLogger = new EventLogger();
 
-export async function cypherTool(params: { query: string; repo?: string }) {
+export async function cypherTool(params: {
+  query: string;
+  repo?: string;
+  intent?: string;
+  sessionId?: string;
+  taskId?: string;
+  endState?: "resolved" | "unresolved";
+}) {
   const startTime = Date.now();
 
   try {
@@ -17,10 +24,15 @@ export async function cypherTool(params: { query: string; repo?: string }) {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "cypher",
+      intent: params.intent,
       repoId: params.repo,
       tokensSaved: (result.rows?.length || 0) * 5,
       success: true,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      resultCount: result.rows?.length || 0,
     });
 
     return {
@@ -32,9 +44,15 @@ export async function cypherTool(params: { query: string; repo?: string }) {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "cypher",
+      intent: params.intent,
       repoId: params.repo,
       success: false,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      errorType: "cypher_execution_error",
+      errorMessage: error.message,
     });
     return {
       status: "error",

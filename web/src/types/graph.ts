@@ -106,12 +106,25 @@ export interface RepoPortfolioItem {
   targetAttainment: "behind" | "on-track" | "ahead";
 }
 
+export interface ToolPerformanceSummary {
+  tool: string;
+  totalCalls: number;
+  successRate: number;
+  errorRate: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  avgTokensSaved: number;
+  totalTokensSaved: number;
+  resolvedRate: number;
+}
+
 export interface Analytics {
   period: string;
   totalQueries: number;
   totalTokensSaved: number;
   daily: LegacyAnalyticsDailyPoint[];
   byIntent: Record<string, number>;
+  performance?: ToolPerformanceSummary[];
   commercial?: {
     executive: AnalyticsExecutiveMetrics;
     trend: {

@@ -7,6 +7,10 @@ const eventLogger = new EventLogger();
 export async function detectChangesTool(params: {
   scope?: string;
   repo?: string;
+  intent?: string;
+  sessionId?: string;
+  taskId?: string;
+  endState?: "resolved" | "unresolved";
 }) {
   const startTime = Date.now();
 
@@ -38,11 +42,16 @@ export async function detectChangesTool(params: {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "detect_changes",
-      intent: "DEBUG",
+      intent: params.intent,
       repoId: params.repo,
       tokensSaved: affectedSymbols.length * 20,
       success: true,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      resultCount: affectedSymbols.length,
+      expansionDepth: 1,
     });
 
     return {
@@ -52,11 +61,18 @@ export async function detectChangesTool(params: {
     };
   } catch (error) {
     const duration = Date.now() - startTime;
+    const message = error instanceof Error ? error.message : String(error);
     await eventLogger.log({
       tool: "detect_changes",
+      intent: params.intent,
       repoId: params.repo,
       success: false,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      errorType: "detect_changes_error",
+      errorMessage: message,
     });
     return {
       error: "Not a git repository or no changes detected",

@@ -18,6 +18,8 @@ analyticsRouter.get("/", async (req, res) => {
       : "week";
 
     const aggregated = await eventLogger.aggregate(normalizedPeriod);
+    const performance =
+      await eventLogger.aggregatePerformance(normalizedPeriod);
     const analytics = commercialMetricsService.aggregate({
       period: normalizedPeriod,
       events: aggregated.events,
@@ -28,6 +30,7 @@ analyticsRouter.get("/", async (req, res) => {
       period: normalizedPeriod,
       ...analytics.legacy,
       commercial: analytics.commercial,
+      performance,
     });
   } catch (error) {
     console.error("Error fetching analytics:", error);

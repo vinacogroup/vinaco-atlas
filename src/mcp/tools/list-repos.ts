@@ -3,7 +3,15 @@ import { EventLogger } from "../../analytics/EventLogger.js";
 
 const eventLogger = new EventLogger();
 
-export async function listReposTool() {
+export async function listReposTool(
+  params: {
+    repo?: string;
+    intent?: string;
+    sessionId?: string;
+    taskId?: string;
+    endState?: "resolved" | "unresolved";
+  } = {},
+) {
   const startTime = Date.now();
 
   try {
@@ -13,8 +21,14 @@ export async function listReposTool() {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "list_repos",
+      intent: params.intent,
+      repoId: params.repo,
       success: true,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      resultCount: repos.length,
     });
 
     return {
@@ -24,8 +38,15 @@ export async function listReposTool() {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "list_repos",
+      intent: params.intent,
+      repoId: params.repo,
       success: false,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      errorType: "list_repos_error",
+      errorMessage: error.message,
     });
     throw error;
   }

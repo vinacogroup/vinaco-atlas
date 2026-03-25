@@ -11,6 +11,11 @@ export interface AnalyticsEvent {
   sessionId?: string;
   taskId?: string;
   endState?: "resolved" | "unresolved";
+  resultCount?: number;
+  expansionDepth?: number;
+  cacheHit?: boolean;
+  errorType?: string;
+  errorMessage?: string;
 }
 
 export interface LegacyAnalyticsSummary {
@@ -105,4 +110,16 @@ export interface RepoPortfolioItem {
   engineeringHoursSaved: number;
   confidence: AnalyticsConfidenceLevel;
   targetAttainment: "behind" | "on-track" | "ahead";
+}
+
+export interface ToolPerformanceSummary {
+  tool: string;
+  totalCalls: number;
+  successRate: number;
+  errorRate: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  avgTokensSaved: number;
+  totalTokensSaved: number;
+  resolvedRate: number;
 }

@@ -4,16 +4,27 @@ import { EventLogger } from "../../analytics/EventLogger.js";
 
 const eventLogger = new EventLogger();
 
-export async function contextTool(params: { name: string; repo?: string }) {
+export async function contextTool(params: {
+  name: string;
+  repo?: string;
+  intent?: string;
+  sessionId?: string;
+  taskId?: string;
+  endState?: "resolved" | "unresolved";
+}) {
   const startTime = Date.now();
 
   if (!params.name || typeof params.name !== "string") {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "context",
+      intent: params.intent,
       success: false,
       durationMs: duration,
       repoId: params.repo,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
     });
     return {
       error: "Name parameter is required and must be a string",
@@ -37,9 +48,15 @@ export async function contextTool(params: { name: string; repo?: string }) {
       const duration = Date.now() - startTime;
       await eventLogger.log({
         tool: "context",
+        intent: params.intent,
         success: false,
         durationMs: duration,
         repoId: params.repo,
+        sessionId: params.sessionId,
+        taskId: params.taskId,
+        endState: params.endState,
+        errorType: "symbol_not_found",
+        errorMessage: "Symbol not found",
       });
       return {
         error: "Symbol not found",
@@ -61,6 +78,7 @@ export async function contextTool(params: { name: string; repo?: string }) {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "context",
+      intent: params.intent,
       repoId: params.repo,
       tokensSaved: calculateTokensSaved(
         symbol,
@@ -69,6 +87,12 @@ export async function contextTool(params: { name: string; repo?: string }) {
       ),
       success: true,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      resultCount:
+        (incomingResult.rows?.length || 0) + (outgoingResult.rows?.length || 0),
+      expansionDepth: 1,
     });
 
     return {
@@ -80,9 +104,15 @@ export async function contextTool(params: { name: string; repo?: string }) {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "context",
+      intent: params.intent,
       repoId: params.repo,
       success: false,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      errorType: "context_query_error",
+      errorMessage: error.message,
     });
     return {
       error: `Query failed: ${error.message}`,

@@ -98,6 +98,8 @@ export async function queryTool(params: {
       sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      resultCount: nodes.length,
+      expansionDepth: 3,
     });
 
     return {
@@ -124,7 +126,10 @@ export async function queryTool(params: {
       sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      errorType: "query_execution_error",
+      errorMessage: error.message,
     });
+
     return {
       error: `Query failed: ${error.message}`,
       results: [],

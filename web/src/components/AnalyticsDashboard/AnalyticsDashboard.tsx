@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { apiService } from "../../services/api";
 import { Analytics, AnalyticsWorkTypeBreakdown } from "../../types/graph";
+import { PerformancePanel } from "./PerformancePanel";
 
 const chartGrid = "#1e293b";
 const chartAxis = "#64748b";
@@ -294,6 +295,8 @@ export function AnalyticsDashboard() {
           </BarChart>
         </ResponsiveContainer>
       </div>
+
+      <PerformancePanel performance={data.performance || []} />
 
       {data.commercial?.insights && data.commercial.insights.length > 0 && (
         <div className="space-y-2">

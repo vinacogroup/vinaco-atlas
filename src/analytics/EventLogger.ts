@@ -5,6 +5,7 @@ import {
   AnalyticsEvent,
   AnalyticsPeriod,
   LegacyAnalyticsSummary,
+  ToolPerformanceSummary,
 } from "./types.js";
 
 interface AggregateResult {
@@ -171,6 +172,59 @@ export class EventLogger {
     }
   }
 
+  async aggregatePerformance(
+    period: AnalyticsPeriod = "week",
+  ): Promise<ToolPerformanceSummary[]> {
+    const aggregated = await this.aggregate(period);
+    const byTool = new Map<string, AnalyticsEvent[]>();
+
+    for (const event of aggregated.events) {
+      const bucket = byTool.get(event.tool) || [];
+      bucket.push(event);
+      byTool.set(event.tool, bucket);
+    }
+
+    return Array.from(byTool.entries())
+      .map(([tool, events]) => {
+        const totalCalls = events.length;
+        const successCount = events.filter((event) => event.success).length;
+        const resolvedCount = events.filter(
+          (event) => event.endState === "resolved",
+        ).length;
+        const durations = events
+          .map((event) => Number(event.durationMs || 0))
+          .filter((value) => value > 0)
+          .sort((a, b) => a - b);
+        const totalTokensSaved = events.reduce(
+          (sum, event) => sum + (event.tokensSaved || 0),
+          0,
+        );
+
+        return {
+          tool,
+          totalCalls,
+          successRate:
+            totalCalls > 0 ? Number((successCount / totalCalls).toFixed(4)) : 0,
+          errorRate:
+            totalCalls > 0
+              ? Number(((totalCalls - successCount) / totalCalls).toFixed(4))
+              : 0,
+          p50LatencyMs: percentile(durations, 0.5),
+          p95LatencyMs: percentile(durations, 0.95),
+          avgTokensSaved:
+            totalCalls > 0
+              ? Number((totalTokensSaved / totalCalls).toFixed(2))
+              : 0,
+          totalTokensSaved,
+          resolvedRate:
+            totalCalls > 0
+              ? Number((resolvedCount / totalCalls).toFixed(4))
+              : 0,
+        } satisfies ToolPerformanceSummary;
+      })
+      .sort((a, b) => b.totalCalls - a.totalCalls);
+  }
+
   async clearOldLogs(daysToKeep: number = 30) {
     if (!this.initialized) {
       await this.initialize();
@@ -212,4 +266,13 @@ export class EventLogger {
       console.error("Failed to clear old logs:", error);
     }
   }
+}
+
+function percentile(values: number[], ratio: number): number {
+  if (values.length === 0) return 0;
+  const index = Math.min(
+    values.length - 1,
+    Math.max(0, Math.floor(ratio * (values.length - 1))),
+  );
+  return values[index];
 }

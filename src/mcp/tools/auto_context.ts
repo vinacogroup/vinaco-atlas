@@ -86,6 +86,8 @@ export async function autoContextTool(params: {
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      resultCount: results.length,
+      expansionDepth: 2,
     });
 
     return {
@@ -103,6 +105,7 @@ export async function autoContextTool(params: {
     };
   } catch (error) {
     const duration = Date.now() - startTime;
+    const message = error instanceof Error ? error.message : String(error);
     await eventLogger.log({
       tool: "auto_context",
       intent: intent?.toString(),
@@ -112,6 +115,8 @@ export async function autoContextTool(params: {
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      errorType: "auto_context_error",
+      errorMessage: message,
     });
     throw error;
   }

@@ -9,6 +9,10 @@ export async function impactTool(params: {
   direction?: string;
   minConfidence?: number;
   repo?: string;
+  intent?: string;
+  sessionId?: string;
+  taskId?: string;
+  endState?: "resolved" | "unresolved";
 }) {
   const startTime = Date.now();
 
@@ -42,11 +46,16 @@ export async function impactTool(params: {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "impact",
-      intent: "REFACTOR",
+      intent: params.intent,
       repoId: params.repo,
       tokensSaved: (result.rows?.length || 0) * 100,
       success: true,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      resultCount: result.rows?.length || 0,
+      expansionDepth: 3,
     });
 
     return {
@@ -59,9 +68,15 @@ export async function impactTool(params: {
     const duration = Date.now() - startTime;
     await eventLogger.log({
       tool: "impact",
+      intent: params.intent,
       repoId: params.repo,
       success: false,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
+      errorType: "impact_query_error",
+      errorMessage: error.message,
     });
     throw error;
   }
