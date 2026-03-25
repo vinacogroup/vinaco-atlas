@@ -1,6 +1,13 @@
 export interface Symbol {
   id: string;
-  type: 'Function' | 'Class' | 'Module' | 'Interface' | 'Variable';
+  type:
+    | "Function"
+    | "Class"
+    | "Module"
+    | "Interface"
+    | "Variable"
+    | "TypeAlias"
+    | "Enum";
   name: string;
   filePath: string;
   lineStart: number;
@@ -21,7 +28,7 @@ export interface ImportStatement {
 
 export interface ExportStatement {
   name: string;
-  type: 'named' | 'default';
+  type: "named" | "default";
   filePath: string;
   line: number;
 }

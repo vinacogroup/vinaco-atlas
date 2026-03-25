@@ -23,7 +23,13 @@ export async function analyzeCommand(path: string, options: any) {
   for (const filePath of filePaths) {
     try {
       const sourceCode = await fs.readFile(filePath, "utf-8");
-      const trees = parser.parseMultiple(sourceCode, filePath);
+      const trees =
+        typeof (parser as any).parseMultiple === "function"
+          ? (parser as any).parseMultiple(sourceCode, filePath)
+          : (() => {
+              const tree = parser.parse(sourceCode, filePath);
+              return tree ? [tree] : [];
+            })();
 
       if (trees.length === 0) continue;
 

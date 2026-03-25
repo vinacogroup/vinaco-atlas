@@ -11,6 +11,8 @@ export async function queryTool(params: {
   repo?: string;
   limit?: number;
   sessionId?: string;
+  taskId?: string;
+  endState?: "resolved" | "unresolved";
 }) {
   const startTime = Date.now();
 
@@ -21,6 +23,9 @@ export async function queryTool(params: {
       success: false,
       durationMs: duration,
       repoId: params.repo,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
     });
     return {
       error: "Query parameter is required and must be a string",
@@ -39,6 +44,9 @@ export async function queryTool(params: {
       success: false,
       durationMs: duration,
       repoId: params.repo,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
     });
     return {
       error: "Limit must be a number between 1 and 100",
@@ -48,8 +56,19 @@ export async function queryTool(params: {
   }
 
   const sessionId = params.sessionId || "default";
-  const detector = new IntentDetector();
-  const intent = detector.detectIntentHeuristic(params.query);
+  const fingerprint = `query:${params.query.trim().toLowerCase()}:${params.repo || "cwd"}`;
+  if (sessionMemory.shouldBlockFingerprint(sessionId, fingerprint, 3)) {
+    return {
+      error:
+        "Repeated identical query detected. Refine the query to avoid loop.",
+      results: [],
+      count: 0,
+    };
+  }
+
+  const detector = new IntentDetector(getIntentDetectorConfigFromEnv());
+  const state = sessionMemory.getOrCreate(sessionId);
+  const intent = await detector.detectIntent(params.query, state.lastQueries);
 
   try {
     const storageManager = new StorageManager("~/.code-atlas/registry.json");
@@ -76,6 +95,9 @@ export async function queryTool(params: {
       tokensSaved: calculateTokensSaved(nodes),
       success: true,
       durationMs: duration,
+      sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
     });
 
     return {
@@ -99,6 +121,9 @@ export async function queryTool(params: {
       repoId: params.repo,
       success: false,
       durationMs: duration,
+      sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
     });
     return {
       error: `Query failed: ${error.message}`,
@@ -111,8 +136,20 @@ export async function queryTool(params: {
 function calculateTokensSaved(results: any[]): number {
   const rawLength = results.reduce(
     (acc, node) =>
-      acc + (node.name?.length || 0) + (node.filePath?.length || 0),
+      acc +
+      (node.name?.length || 0) +
+      (node.filePath?.length || 0) +
+      (node.summary?.length || 0),
     0,
   );
   return Math.max(0, rawLength) * 4;
+}
+
+function getIntentDetectorConfigFromEnv() {
+  return {
+    enabled: process.env.CODE_ATLAS_INTENT_LLM_ENABLED === "true",
+    model: process.env.CODE_ATLAS_INTENT_LLM_MODEL || "gpt-4.1-mini",
+    apiKey: process.env.CODE_ATLAS_INTENT_LLM_API_KEY,
+    baseURL: process.env.CODE_ATLAS_INTENT_LLM_BASE_URL,
+  };
 }

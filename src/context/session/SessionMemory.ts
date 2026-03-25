@@ -1,8 +1,13 @@
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+
 export interface SessionState {
   sessionId: string;
   lastQueries: string[];
   focusedNodeIds: string[];
   lastAccessByNodeId: Record<string, number>;
+  fingerprintHistory: string[];
   updatedAt: number;
 }
 
@@ -10,8 +15,50 @@ export class SessionMemory {
   private sessions = new Map<string, SessionState>();
   private maxQueries = 50;
   private maxFocusedNodes = 200;
+  private maxFingerprints = 60;
+  private storePath: string;
+  private loaded = false;
+  private persistenceEnabled = process.env.NODE_ENV !== "test";
+
+  constructor(storeFileName = "session-memory.json") {
+    this.storePath = path.join(os.homedir(), ".code-atlas", storeFileName);
+  }
+
+  private ensureLoaded() {
+    if (this.loaded) return;
+
+    if (!this.persistenceEnabled) {
+      this.loaded = true;
+      return;
+    }
+
+    try {
+      const content = fs.readFileSync(this.storePath, "utf8");
+      const parsed = JSON.parse(content) as Record<string, SessionState>;
+      Object.values(parsed).forEach((session) => {
+        this.sessions.set(session.sessionId, session);
+      });
+    } catch {}
+
+    this.loaded = true;
+  }
+
+  private persist() {
+    if (!this.persistenceEnabled) return;
+
+    try {
+      fs.mkdirSync(path.dirname(this.storePath), { recursive: true });
+      const payload: Record<string, SessionState> = {};
+      this.sessions.forEach((session, key) => {
+        payload[key] = session;
+      });
+      fs.writeFileSync(this.storePath, JSON.stringify(payload, null, 2));
+    } catch {}
+  }
 
   getOrCreate(sessionId: string): SessionState {
+    this.ensureLoaded();
+
     const existing = this.sessions.get(sessionId);
     if (existing) return existing;
 
@@ -20,9 +67,11 @@ export class SessionMemory {
       lastQueries: [],
       focusedNodeIds: [],
       lastAccessByNodeId: {},
+      fingerprintHistory: [],
       updatedAt: Date.now(),
     };
     this.sessions.set(sessionId, created);
+    this.persist();
     return created;
   }
 
@@ -33,6 +82,7 @@ export class SessionMemory {
       state.lastQueries = state.lastQueries.slice(-this.maxQueries);
     }
     state.updatedAt = Date.now();
+    this.persist();
   }
 
   addQueriedNode(sessionId: string, nodeId: string): void {
@@ -49,6 +99,31 @@ export class SessionMemory {
     }
 
     state.updatedAt = Date.now();
+    this.persist();
+  }
+
+  addFingerprint(sessionId: string, fingerprint: string): number {
+    const state = this.getOrCreate(sessionId);
+    state.fingerprintHistory.push(fingerprint);
+    if (state.fingerprintHistory.length > this.maxFingerprints) {
+      state.fingerprintHistory = state.fingerprintHistory.slice(
+        -this.maxFingerprints,
+      );
+    }
+    state.updatedAt = Date.now();
+    this.persist();
+
+    return state.fingerprintHistory.filter((entry) => entry === fingerprint)
+      .length;
+  }
+
+  shouldBlockFingerprint(
+    sessionId: string,
+    fingerprint: string,
+    threshold = 3,
+  ): boolean {
+    const occurrences = this.addFingerprint(sessionId, fingerprint);
+    return occurrences >= threshold;
   }
 
   getRecencyScore(sessionId: string, nodeId: string): number {

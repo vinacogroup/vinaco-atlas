@@ -1,5 +1,5 @@
-import { KuzuDBStorage } from '../../graph/storage/KuzuDBStorage.js';
-import { escapeCypherString } from '../../utils/cypher-utils.js';
+import { KuzuDBStorage } from "../../graph/storage/KuzuDBStorage.js";
+import { escapeCypherString } from "../../utils/cypher-utils.js";
 
 export class CentralityCalculator {
   private storage: KuzuDBStorage;
@@ -9,8 +9,26 @@ export class CentralityCalculator {
   }
 
   async computeDegreeCentrality(nodeId: string): Promise<number> {
-    // Simplified: return 0 for now since KuzuDB doesn't support nested aggregation well
-    // Could be improved with better queries later
-    return 0;
+    const safeNodeId = escapeCypherString(nodeId);
+
+    try {
+      const outgoing = await this.storage.query(`
+        MATCH (s:Symbol {id: '${safeNodeId}'})-[r]->(t:Symbol)
+        RETURN count(r) as degree
+      `);
+
+      const incoming = await this.storage.query(`
+        MATCH (s:Symbol)-[r]->(t:Symbol {id: '${safeNodeId}'})
+        RETURN count(r) as degree
+      `);
+
+      const outgoingCount = Number(outgoing.rows?.[0]?.degree || 0);
+      const incomingCount = Number(incoming.rows?.[0]?.degree || 0);
+      const degree = outgoingCount + incomingCount;
+
+      return Number(Math.min(degree / 20, 1).toFixed(4));
+    } catch {
+      return 0;
+    }
   }
 }

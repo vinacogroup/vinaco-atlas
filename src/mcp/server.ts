@@ -1,6 +1,9 @@
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
 import {
   autoContextTool,
   contextTool,
@@ -10,101 +13,112 @@ import {
   listReposTool,
   queryTool,
   renameTool,
-} from './tools/index.js';
+} from "./tools/index.js";
 
 type ToolHandler = (args: any) => Promise<any>;
 
-const TOOL_REGISTRY: Record<string, { description: string; inputSchema: any; handler: ToolHandler }> = {
+const TOOL_REGISTRY: Record<
+  string,
+  { description: string; inputSchema: any; handler: ToolHandler }
+> = {
   list_repos: {
-    description: 'List indexed repositories',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    description: "List indexed repositories",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
     handler: async () => listReposTool(),
   },
   query: {
-    description: 'Query symbols with hybrid retrieval and ranking',
+    description: "Query symbols with hybrid retrieval and ranking",
     inputSchema: {
-      type: 'object',
+      type: "object",
       properties: {
-        query: { type: 'string' },
-        repo: { type: 'string' },
-        limit: { type: 'number' },
-        sessionId: { type: 'string' },
+        query: { type: "string" },
+        repo: { type: "string" },
+        limit: { type: "number" },
+        sessionId: { type: "string" },
+        taskId: { type: "string" },
+        endState: { type: "string", enum: ["resolved", "unresolved"] },
       },
-      required: ['query'],
+      required: ["query"],
       additionalProperties: false,
     },
     handler: async (args) => queryTool(args),
   },
   auto_context: {
-    description: 'Auto-detect intent and return compressed context',
+    description: "Auto-detect intent and return compressed context",
     inputSchema: {
-      type: 'object',
+      type: "object",
       properties: {
-        sessionId: { type: 'string' },
-        intent: { type: 'string' },
-        focus: { type: 'string' },
-        repo: { type: 'string' },
-        limit: { type: 'number' },
-        compressionLevel: { type: 'string' },
+        sessionId: { type: "string" },
+        intent: { type: "string" },
+        focus: { type: "string" },
+        repo: { type: "string" },
+        limit: { type: "number" },
+        compressionLevel: { type: "string" },
+        taskId: { type: "string" },
+        endState: { type: "string", enum: ["resolved", "unresolved"] },
       },
-      required: ['sessionId'],
+      required: ["sessionId"],
       additionalProperties: false,
     },
     handler: async (args) => autoContextTool(args),
   },
   context: {
-    description: 'Get incoming/outgoing graph context for a symbol',
+    description: "Get incoming/outgoing graph context for a symbol",
     inputSchema: {
-      type: 'object',
-      properties: { name: { type: 'string' }, repo: { type: 'string' } },
-      required: ['name'],
+      type: "object",
+      properties: { name: { type: "string" }, repo: { type: "string" } },
+      required: ["name"],
       additionalProperties: false,
     },
     handler: async (args) => contextTool(args),
   },
   impact: {
-    description: 'Analyze transitive impact of symbol changes',
+    description: "Analyze transitive impact of symbol changes",
     inputSchema: {
-      type: 'object',
+      type: "object",
       properties: {
-        name: { type: 'string' },
-        maxDepth: { type: 'number' },
-        repo: { type: 'string' },
+        name: { type: "string" },
+        maxDepth: { type: "number" },
+        repo: { type: "string" },
       },
-      required: ['name'],
+      required: ["name"],
       additionalProperties: false,
     },
     handler: async (args) => impactTool(args),
   },
   detect_changes: {
-    description: 'Detect changed files and impacted symbols',
+    description: "Detect changed files and impacted symbols",
     inputSchema: {
-      type: 'object',
-      properties: { repo: { type: 'string' }, since: { type: 'string' } },
+      type: "object",
+      properties: { repo: { type: "string" }, since: { type: "string" } },
       additionalProperties: false,
     },
     handler: async (args) => detectChangesTool(args),
   },
   rename: {
-    description: 'Safely rename symbol references',
+    description: "Safely rename symbol references",
     inputSchema: {
-      type: 'object',
+      type: "object",
       properties: {
-        oldName: { type: 'string' },
-        newName: { type: 'string' },
-        repo: { type: 'string' },
+        oldName: { type: "string" },
+        newName: { type: "string" },
+        repo: { type: "string" },
       },
-      required: ['oldName', 'newName'],
+      required: ["oldName", "newName"],
       additionalProperties: false,
     },
     handler: async (args) => renameTool(args),
   },
   cypher: {
-    description: 'Run raw Cypher query against graph storage',
+    description: "Run raw Cypher query against graph storage",
     inputSchema: {
-      type: 'object',
-      properties: { query: { type: 'string' }, repo: { type: 'string' } },
-      required: ['query'],
+      type: "object",
+      properties: { query: { type: "string" }, repo: { type: "string" } },
+      required: ["query"],
       additionalProperties: false,
     },
     handler: async (args) => cypherTool(args),
@@ -113,7 +127,7 @@ const TOOL_REGISTRY: Record<string, { description: string; inputSchema: any; han
 
 export async function startMCPServer() {
   const server = new Server(
-    { name: 'code-atlas-mcp', version: '0.1.0' },
+    { name: "code-atlas-mcp", version: "0.1.0" },
     { capabilities: { tools: {} } },
   );
 
@@ -133,19 +147,24 @@ export async function startMCPServer() {
     if (!tool) {
       return {
         isError: true,
-        content: [{ type: 'text', text: `Unknown tool: ${name}` }],
+        content: [{ type: "text", text: `Unknown tool: ${name}` }],
       };
     }
 
     try {
       const result = await tool.handler(args);
       return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
       };
     } catch (error: any) {
       return {
         isError: true,
-        content: [{ type: 'text', text: `Tool '${name}' failed: ${error?.message || String(error)}` }],
+        content: [
+          {
+            type: "text",
+            text: `Tool '${name}' failed: ${error?.message || String(error)}`,
+          },
+        ],
       };
     }
   });

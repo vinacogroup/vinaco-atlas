@@ -1,11 +1,15 @@
-import { Node } from '../graph/schema.js';
-import { StorageManager } from '../graph/storage/StorageManager.js';
-import { escapeCypherString } from '../utils/cypher-utils.js';
-import { Intent } from '../context/intent/IntentDetector.js';
-import { IntentStrategy } from '../context/intent/IntentStrategy.js';
-import { RankingEngine, RankingFactors, RankedNode } from '../context/ranking/RankingEngine.js';
-import { sessionMemory } from '../context/session/SessionMemory.js';
-import { CentralityCalculator } from '../context/ranking/CentralityCalculator.js';
+import { Node } from "../graph/schema.js";
+import { StorageManager } from "../graph/storage/StorageManager.js";
+import { escapeCypherString } from "../utils/cypher-utils.js";
+import { Intent } from "../context/intent/IntentDetector.js";
+import { IntentStrategy } from "../context/intent/IntentStrategy.js";
+import {
+  RankingEngine,
+  RankingFactors,
+  RankedNode,
+} from "../context/ranking/RankingEngine.js";
+import { sessionMemory } from "../context/session/SessionMemory.js";
+import { CentralityCalculator } from "../context/ranking/CentralityCalculator.js";
 
 export interface HybridQueryParams {
   query: string;
@@ -43,7 +47,13 @@ export class HybridQueryEngine {
     }
 
     const strategy = this.intentStrategy.getStrategy(params.intent);
-    const expanded = await this.expandNodes(this.storage, seeds, strategy.maxDepth, strategy.priorityEdges);
+    this.applyIntentWeights(params.intent);
+    const expanded = await this.expandNodes(
+      this.storage,
+      seeds,
+      strategy.maxDepth,
+      strategy.priorityEdges,
+    );
     const allNodes = this.uniqueById([...seeds, ...expanded]);
 
     const centralityCalc = new CentralityCalculator(this.storage);
@@ -55,7 +65,10 @@ export class HybridQueryEngine {
         semanticSimilarity: this.computeSemanticSimilarity(node, params.query),
         recency: this.sessionMemory.getRecencyScore(params.sessionId, node.id),
         centrality: await centralityCalc.computeDegreeCentrality(node.id),
-        sessionRelevance: this.sessionMemory.getRelevanceScore(params.sessionId, node.id),
+        sessionRelevance: this.sessionMemory.getRelevanceScore(
+          params.sessionId,
+          node.id,
+        ),
       });
     }
 
@@ -89,7 +102,9 @@ export class HybridQueryEngine {
               LIMIT 20
             `);
 
-            const neighbors = this.mapRowsToNodes((rows.rows || []).map((r: any) => r.b || r));
+            const neighbors = this.mapRowsToNodes(
+              (rows.rows || []).map((r: any) => r.b || r),
+            );
             for (const neighbor of neighbors) {
               if (!visited.has(neighbor.id)) {
                 visited.add(neighbor.id);
@@ -114,12 +129,18 @@ export class HybridQueryEngine {
       .filter(Boolean)
       .map((s: any) => ({
         id: String(s.id),
-        type: (s.type || 'Function') as Node['type'],
-        name: String(s.name || ''),
+        type: (s.type || "Function") as Node["type"],
+        name: String(s.name || ""),
         filePath: s.filePath ? String(s.filePath) : undefined,
-        lineStart: typeof s.lineStart === 'number' ? s.lineStart : undefined,
-        lineEnd: typeof s.lineEnd === 'number' ? s.lineEnd : undefined,
+        lineStart: typeof s.lineStart === "number" ? s.lineStart : undefined,
+        lineEnd: typeof s.lineEnd === "number" ? s.lineEnd : undefined,
         signature: s.signature ? String(s.signature) : undefined,
+        summary: s.summary ? String(s.summary) : undefined,
+        tags: this.parseTagsField(s.tags),
+        confidence:
+          typeof s.confidence === "number"
+            ? s.confidence
+            : Number(s.confidence || 0),
         createdAt: Number(s.createdAt || Date.now()),
         updatedAt: Number(s.updatedAt || Date.now()),
       }))
@@ -127,6 +148,10 @@ export class HybridQueryEngine {
   }
 
   private computeConfidence(node: Node): number {
+    if (typeof node.confidence === "number" && node.confidence > 0) {
+      return Number(Math.min(Math.max(node.confidence, 0), 1).toFixed(4));
+    }
+
     if (node.signature && node.signature.length > 0) {
       return 0.85;
     }
@@ -135,18 +160,106 @@ export class HybridQueryEngine {
 
   private computeSemanticSimilarity(node: Node, query: string): number {
     const q = query.toLowerCase();
+    const terms = q.split(/\s+/).filter(Boolean);
     const name = node.name.toLowerCase();
+    const sig = (node.signature || "").toLowerCase();
+    const summary = (node.summary || "").toLowerCase();
+    const tagText = (node.tags || []).join(" ").toLowerCase();
+
     if (name === q) {
       return 1;
     }
-    if (name.includes(q) || q.includes(name)) {
-      return 0.8;
+
+    let score = 0;
+    if (name.includes(q) || q.includes(name)) score = Math.max(score, 0.85);
+    if (sig.includes(q)) score = Math.max(score, 0.75);
+    if (summary.includes(q)) score = Math.max(score, 0.65);
+    if (tagText.includes(q)) score = Math.max(score, 0.6);
+
+    if (score < 0.65 && terms.length > 1) {
+      const matchedTerms = terms.filter(
+        (term) =>
+          name.includes(term) ||
+          sig.includes(term) ||
+          summary.includes(term) ||
+          tagText.includes(term),
+      ).length;
+      if (matchedTerms > 0) {
+        score = Math.max(score, Math.min(0.25 + matchedTerms * 0.18, 0.7));
+      }
     }
-    const sig = (node.signature || '').toLowerCase();
-    return sig.includes(q) ? 0.6 : 0.2;
+
+    return Number(score.toFixed(4));
   }
 
-  private pruneByTokenBudget(nodes: RankedNode[], maxTokens: number): RankedNode[] {
+  private applyIntentWeights(intent: Intent): void {
+    switch (intent) {
+      case Intent.DEBUG:
+        this.rankingEngine.setWeights({
+          confidence: 0.25,
+          semanticSimilarity: 0.2,
+          recency: 0.15,
+          centrality: 0.25,
+          sessionRelevance: 0.15,
+        });
+        break;
+      case Intent.REFACTOR:
+        this.rankingEngine.setWeights({
+          confidence: 0.2,
+          semanticSimilarity: 0.2,
+          recency: 0.1,
+          centrality: 0.35,
+          sessionRelevance: 0.15,
+        });
+        break;
+      case Intent.FEATURE_DEVELOPMENT:
+        this.rankingEngine.setWeights({
+          confidence: 0.25,
+          semanticSimilarity: 0.3,
+          recency: 0.1,
+          centrality: 0.15,
+          sessionRelevance: 0.2,
+        });
+        break;
+      case Intent.EXPLORATION:
+      default:
+        this.rankingEngine.setWeights({
+          confidence: 0.3,
+          semanticSimilarity: 0.25,
+          recency: 0.1,
+          centrality: 0.15,
+          sessionRelevance: 0.2,
+        });
+        break;
+    }
+  }
+
+  private parseTagsField(raw: unknown): string[] {
+    if (Array.isArray(raw)) {
+      return raw.map((item) => String(item));
+    }
+    if (typeof raw !== "string" || raw.trim() === "") {
+      return [];
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item));
+      }
+      return [];
+    } catch {
+      return raw
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
+  }
+
+  private pruneByTokenBudget(
+    nodes: RankedNode[],
+    maxTokens: number,
+  ): RankedNode[] {
     let total = 0;
     const result: RankedNode[] = [];
 

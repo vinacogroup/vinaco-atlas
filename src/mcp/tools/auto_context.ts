@@ -17,6 +17,8 @@ export async function autoContextTool(params: {
   repo?: string;
   limit?: number;
   compressionLevel?: CompressionLevel;
+  taskId?: string;
+  endState?: "resolved" | "unresolved";
 }) {
   const startTime = Date.now();
 
@@ -27,12 +29,22 @@ export async function autoContextTool(params: {
       success: false,
       durationMs: duration,
       repoId: params.repo,
+      taskId: params.taskId,
+      endState: params.endState,
     });
     return { error: "sessionId is required and must be a string" };
   }
 
   const focus = params.focus || "current context";
-  const detector = new IntentDetector();
+  const fingerprint = `auto_context:${focus.trim().toLowerCase()}:${params.repo || "cwd"}`;
+  if (sessionMemory.shouldBlockFingerprint(params.sessionId, fingerprint, 3)) {
+    return {
+      error:
+        "Repeated identical auto_context call detected. Refine focus to continue.",
+    };
+  }
+
+  const detector = new IntentDetector(getIntentDetectorConfigFromEnv());
   const state = sessionMemory.getOrCreate(params.sessionId);
   const intent = params.intent
     ? Intent[params.intent]
@@ -53,7 +65,7 @@ export async function autoContextTool(params: {
     });
 
     const compressor = new ContextCompressor();
-    const context = await compressor.compress(
+    const contextPacket = await compressor.compressPacket(
       results,
       params.compressionLevel || CompressionLevel.FUNCTION,
     );
@@ -68,9 +80,12 @@ export async function autoContextTool(params: {
       tool: "auto_context",
       intent: intent.toString(),
       repoId: params.repo,
-      tokensSaved: calculateTokensSaved(results, context),
+      tokensSaved: calculateTokensSaved(results, contextPacket.text),
       success: true,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
     });
 
     return {
@@ -80,10 +95,11 @@ export async function autoContextTool(params: {
         name: node.name,
         type: node.type,
         filePath: node.filePath,
-        summary: "",
+        summary: node.summary || "",
         score: node.score,
       })),
-      context,
+      context: contextPacket.text,
+      contextPacket,
     };
   } catch (error) {
     const duration = Date.now() - startTime;
@@ -93,6 +109,9 @@ export async function autoContextTool(params: {
       repoId: params.repo,
       success: false,
       durationMs: duration,
+      sessionId: params.sessionId,
+      taskId: params.taskId,
+      endState: params.endState,
     });
     throw error;
   }
@@ -101,7 +120,10 @@ export async function autoContextTool(params: {
 function calculateTokensSaved(results: any[], context: any): number {
   const rawLength = results.reduce(
     (acc, node) =>
-      acc + (node.name?.length || 0) + (node.filePath?.length || 0),
+      acc +
+      (node.name?.length || 0) +
+      (node.filePath?.length || 0) +
+      (node.summary?.length || 0),
     0,
   );
   const contextLength =
@@ -109,4 +131,13 @@ function calculateTokensSaved(results: any[], context: any): number {
       ? context.length
       : JSON.stringify(context).length;
   return Math.max(0, rawLength - contextLength) * 4;
+}
+
+function getIntentDetectorConfigFromEnv() {
+  return {
+    enabled: process.env.CODE_ATLAS_INTENT_LLM_ENABLED === "true",
+    model: process.env.CODE_ATLAS_INTENT_LLM_MODEL || "gpt-4.1-mini",
+    apiKey: process.env.CODE_ATLAS_INTENT_LLM_API_KEY,
+    baseURL: process.env.CODE_ATLAS_INTENT_LLM_BASE_URL,
+  };
 }

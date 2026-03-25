@@ -54,7 +54,7 @@ export class KuzuDBStorage {
   private async createSchema() {
     const nodeTables = [
       `CREATE NODE TABLE File(id STRING, path STRING, createdAt INT64, updatedAt INT64, PRIMARY KEY(id))`,
-      `CREATE NODE TABLE Symbol(id STRING, type STRING, name STRING, filePath STRING, lineStart INT64, lineEnd INT64, signature STRING, createdAt INT64, updatedAt INT64, PRIMARY KEY(id))`,
+      `CREATE NODE TABLE Symbol(id STRING, type STRING, name STRING, filePath STRING, lineStart INT64, lineEnd INT64, signature STRING, summary STRING, tags STRING, embedding STRING, confidence DOUBLE, createdAt INT64, updatedAt INT64, PRIMARY KEY(id))`,
     ];
 
     const relTables = [
@@ -132,6 +132,13 @@ export class KuzuDBStorage {
         const safeName = this.escapeString(node.name);
         const safeFilePath = this.escapeString(node.filePath || "");
         const safeSignature = this.escapeString(node.signature || "");
+        const safeSummary = this.escapeString(node.summary || "");
+        const safeTags = this.escapeString(JSON.stringify(node.tags || []));
+        const safeEmbedding = this.escapeString(
+          JSON.stringify(node.embedding || []),
+        );
+        const confidence =
+          typeof node.confidence === "number" ? node.confidence : 0.5;
 
         try {
           await this.runExclusive(async () =>
@@ -144,6 +151,10 @@ export class KuzuDBStorage {
               lineStart: ${node.lineStart || 0},
               lineEnd: ${node.lineEnd || 0},
               signature: '${safeSignature}',
+              summary: '${safeSummary}',
+              tags: '${safeTags}',
+              embedding: '${safeEmbedding}',
+              confidence: ${confidence},
               createdAt: ${node.createdAt},
               updatedAt: ${node.updatedAt}
             })
@@ -167,6 +178,10 @@ export class KuzuDBStorage {
                 s.lineStart = ${node.lineStart || 0},
                 s.lineEnd = ${node.lineEnd || 0},
                 s.signature = '${safeSignature}',
+                s.summary = '${safeSummary}',
+                s.tags = '${safeTags}',
+                s.embedding = '${safeEmbedding}',
+                s.confidence = ${confidence},
                 s.updatedAt = ${node.updatedAt}
           `),
           );
@@ -309,6 +324,11 @@ export class KuzuDBStorage {
   }
 
   private escapeString(str: string): string {
-    return str.replace(/'/g, "\\'").replace(/\n/g, "\\n");
+    return str
+      .replace(/\\/g, "\\\\")
+      .replace(/'/g, "\\'")
+      .replace(/\r/g, "\\r")
+      .replace(/\n/g, "\\n")
+      .replace(/\t/g, "\\t");
   }
 }

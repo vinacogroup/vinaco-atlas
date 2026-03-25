@@ -8,6 +8,9 @@ export interface AnalyticsEvent {
   tokensSaved?: number;
   success: boolean;
   durationMs?: number;
+  sessionId?: string;
+  taskId?: string;
+  endState?: "resolved" | "unresolved";
 }
 
 export interface LegacyAnalyticsSummary {

@@ -1,43 +1,30 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { CentralityCalculator } from '../../../../src/context/ranking/CentralityCalculator';
-import { KuzuDBStorage } from '../../../../src/graph/storage/KuzuDBStorage';
+import { describe, expect, it, vi } from "vitest";
+import { CentralityCalculator } from "../../../../src/context/ranking/CentralityCalculator.js";
 
-const mockStorage = {
-  query: vi.fn(),
-};
+describe("CentralityCalculator", () => {
+  it("computes normalized degree centrality from incoming and outgoing counts", async () => {
+    const storage = {
+      query: vi
+        .fn()
+        .mockResolvedValueOnce({ rows: [{ degree: 8 }] })
+        .mockResolvedValueOnce({ rows: [{ degree: 4 }] }),
+    };
 
-describe('CentralityCalculator', () => {
-  let calculator: CentralityCalculator;
+    const calculator = new CentralityCalculator(storage as any);
+    const score = await calculator.computeDegreeCentrality("node-1");
 
-  beforeEach(() => {
-    calculator = new CentralityCalculator(mockStorage as unknown as KuzuDBStorage);
-    vi.clearAllMocks();
+    expect(score).toBe(0.6);
+    expect(storage.query).toHaveBeenCalledTimes(2);
   });
 
-  describe('computeDegreeCentrality', () => {
-    it('should return 0 when node not found', async () => {
-      mockStorage.query.mockResolvedValueOnce({ rows: [] });
-      mockStorage.query.mockResolvedValueOnce({ rows: [{ maxDegree: 1 }] });
-      
-      const result = await calculator.computeDegreeCentrality('nonexistent');
-      
-      expect(result).toBe(0);
-    });
+  it("returns 0 when storage query fails", async () => {
+    const storage = {
+      query: vi.fn().mockRejectedValue(new Error("db fail")),
+    };
 
-    it('should return normalized degree centrality', async () => {
-      mockStorage.query
-        .mockResolvedValueOnce({ rows: [{ degree: 5 }] })
-        .mockResolvedValueOnce({ rows: [{ maxDegree: 10 }] });
-      
-      const result = await calculator.computeDegreeCentrality('node1');
-      
-      expect(result).toBe(0.5);
-    });
+    const calculator = new CentralityCalculator(storage as any);
+    const score = await calculator.computeDegreeCentrality("node-2");
 
-    it('should handle errors gracefully', async () => {
-      mockStorage.query.mockRejectedValue(new Error('Query failed'));
-      
-      await expect(calculator.computeDegreeCentrality('node1')).rejects.toThrow('Query failed');
-    });
+    expect(score).toBe(0);
   });
 });

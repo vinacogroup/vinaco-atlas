@@ -1,16 +1,34 @@
 export interface Node {
   id: string;
-  type: 'File' | 'Function' | 'Class' | 'Module' | 'Interface' | 'Variable';
+  type:
+    | "File"
+    | "Function"
+    | "Class"
+    | "Module"
+    | "Interface"
+    | "Variable"
+    | "TypeAlias"
+    | "Enum";
   name: string;
   filePath?: string;
   lineStart?: number;
   lineEnd?: number;
   signature?: string;
+  summary?: string;
+  tags?: string[];
+  embedding?: number[];
+  confidence?: number;
   createdAt: number;
   updatedAt: number;
 }
 
-export type EdgeType = 'IMPORTS' | 'CALLS' | 'EXTENDS' | 'IMPLEMENTS' | 'CONTAINS' | 'CONTAINS_REL';
+export type EdgeType =
+  | "IMPORTS"
+  | "CALLS"
+  | "EXTENDS"
+  | "IMPLEMENTS"
+  | "CONTAINS"
+  | "CONTAINS_REL";
 
 export interface Edge {
   srcId: string;

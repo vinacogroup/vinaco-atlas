@@ -1,24 +1,32 @@
-import Parser from 'tree-sitter';
-import TypeScript from 'tree-sitter-typescript';
+import Parser from "tree-sitter";
+import TypeScript from "tree-sitter-typescript";
 
 const TREE_SITTER_MAX_INPUT = 32000;
 const CHUNK_SIZE = 30000;
 
 export class TreeSitterParser {
   private parser: Parser;
-  
+
   constructor() {
     this.parser = new Parser();
   }
-  
+
   parse(sourceCode: string, filePath?: string): Parser.Tree | null {
     if (sourceCode.length > TREE_SITTER_MAX_INPUT) {
       return null;
     }
-    
+
     const language = this.detectLanguage(filePath);
     this.parser.setLanguage(language);
     return this.parser.parse(sourceCode);
+  }
+
+  parseJavaScript(sourceCode: string): Parser.Tree | null {
+    return this.parse(sourceCode, "file.js");
+  }
+
+  parseTSX(sourceCode: string): Parser.Tree | null {
+    return this.parse(sourceCode, "file.tsx");
   }
 
   parseMultiple(sourceCode: string, filePath?: string): Parser.Tree[] {
@@ -55,20 +63,29 @@ export class TreeSitterParser {
     const chunks: string[] = [];
     const totalLength = sourceCode.length;
     const numChunks = Math.ceil(totalLength / CHUNK_SIZE);
-    
+
     for (let i = 0; i < numChunks; i++) {
       const start = i * CHUNK_SIZE;
       const end = Math.min(start + CHUNK_SIZE, totalLength);
       chunks.push(sourceCode.substring(start, end));
     }
-    
+
     return chunks;
   }
-  
+
   private detectLanguage(filePath?: string) {
     if (!filePath) return TypeScript.typescript;
-    if (filePath.endsWith('.tsx')) return TypeScript.tsx;
-    if (filePath.endsWith('.jsx')) return TypeScript.typescript;
+    if (filePath.endsWith(".tsx") || filePath.endsWith(".jsx")) {
+      return TypeScript.tsx;
+    }
+    if (
+      filePath.endsWith(".ts") ||
+      filePath.endsWith(".js") ||
+      filePath.endsWith(".mjs") ||
+      filePath.endsWith(".cjs")
+    ) {
+      return TypeScript.typescript;
+    }
     return TypeScript.typescript;
   }
 }
