@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { ForceGraph } from "./components/ForceGraph/ForceGraph";
 import { NodeFilter } from "./components/NodeFilter/NodeFilter";
 import { SearchBar } from "./components/SearchBar/SearchBar";
@@ -20,20 +20,26 @@ export default function App() {
   ]);
   const { nodes, edges, loading, loadGraph } = useForceGraph();
 
-  const handleRepoSelect = (selectedRepo: Repo) => {
-    setRepo(selectedRepo);
-    setSelectedNode(null);
-    loadGraph(selectedRepo.id, filters);
-  };
+  const handleRepoSelect = useCallback(
+    (selectedRepo: Repo) => {
+      setRepo(selectedRepo);
+      setSelectedNode(null);
+      loadGraph(selectedRepo.id, filters);
+    },
+    [filters, loadGraph],
+  );
 
-  const handleFilterChange = (newFilters: string[]) => {
-    setFilters(newFilters);
-    if (repo) loadGraph(repo.id, newFilters);
-  };
+  const handleFilterChange = useCallback(
+    (newFilters: string[]) => {
+      setFilters(newFilters);
+      if (repo) loadGraph(repo.id, newFilters);
+    },
+    [repo, loadGraph],
+  );
 
-  const handleSearchResults = (results: QueryResult[]) => {
+  const handleSearchResults = useCallback((results: QueryResult[]) => {
     setSearchResults(results);
-  };
+  }, []);
 
   return (
     <div className="h-screen flex flex-col bg-neon-bg neon-grid-bg text-slate-200">

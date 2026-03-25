@@ -15,6 +15,8 @@ export interface RepoMetadata {
 
 export class StorageManager {
   private storageMap: Map<string, KuzuDBStorage> = new Map();
+  /** Coalesce concurrent opens for the same repo path (single embedded DB file). */
+  private pendingOpens: Map<string, Promise<KuzuDBStorage>> = new Map();
   private registryPath: string;
 
   constructor(registryPath: string) {
@@ -40,20 +42,34 @@ export class StorageManager {
       }
     }
 
-    const storagePath = this.getStoragePath(repoPath);
-    console.log(`StorageManager: getting storage for path: ${repoPath}, storagePath: ${storagePath}`);
-    await this.ensureDirectoryExists(storagePath);
-
-    const storage = new KuzuDBStorage(storagePath);
-    try {
-      await storage.initialize();
-    } catch (initError) {
-      console.error(`Failed to initialize storage for ${repoPath}:`, initError);
-      throw initError;
+    const inflight = this.pendingOpens.get(repoPath);
+    if (inflight) {
+      return inflight;
     }
 
-    this.storageMap.set(repoPath, storage);
-    return storage;
+    const promise = (async () => {
+      const storagePath = this.getStoragePath(repoPath);
+      console.log(`StorageManager: getting storage for path: ${repoPath}, storagePath: ${storagePath}`);
+      await this.ensureDirectoryExists(storagePath);
+
+      const storage = new KuzuDBStorage(storagePath);
+      try {
+        await storage.initialize();
+      } catch (initError) {
+        console.error(`Failed to initialize storage for ${repoPath}:`, initError);
+        throw initError;
+      }
+
+      this.storageMap.set(repoPath, storage);
+      return storage;
+    })();
+
+    this.pendingOpens.set(repoPath, promise);
+    try {
+      return await promise;
+    } finally {
+      this.pendingOpens.delete(repoPath);
+    }
   }
 
   async saveGraph(repoPath: string, graph: Graph) {

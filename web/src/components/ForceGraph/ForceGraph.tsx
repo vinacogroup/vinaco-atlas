@@ -43,12 +43,24 @@ export function ForceGraph({ nodes, edges, onNodeClick }: ForceGraphProps) {
 
     svg.selectAll('*').remove();
 
-    const simNodes: SimNode[] = nodes.map(n => ({ ...n }));
-    const simLinks: SimLink[] = edges.map(e => ({
-      source: typeof e.source === 'string' ? e.source : e.source.id,
-      target: typeof e.target === 'string' ? e.target : e.target.id,
-      type: e.type,
+    const simNodes: SimNode[] = nodes.map(n => ({
+      ...n,
+      name: n.name ?? '',
+      type: n.type ?? 'Symbol',
     }));
+    const nodeIds = new Set(simNodes.map(d => d.id));
+    const simLinks: SimLink[] = edges
+      .map(e => ({
+        source: typeof e.source === 'string' ? e.source : e.source.id,
+        target: typeof e.target === 'string' ? e.target : e.target.id,
+        type: e.type ?? '',
+      }))
+      .filter(
+        l =>
+          nodeIds.has(String(l.source)) &&
+          nodeIds.has(String(l.target)) &&
+          String(l.source) !== String(l.target),
+      );
 
     const simulation = d3
       .forceSimulation<SimNode>(simNodes)
@@ -111,7 +123,10 @@ export function ForceGraph({ nodes, edges, onNodeClick }: ForceGraphProps) {
 
     node
       .append('text')
-      .text(d => (d.name.length > 15 ? d.name.substring(0, 15) + '…' : d.name))
+      .text(d => {
+        const label = d.name ?? '';
+        return label.length > 15 ? `${label.slice(0, 15)}…` : label;
+      })
       .attr('x', 18)
       .attr('y', 4)
       .attr('font-size', '10px')

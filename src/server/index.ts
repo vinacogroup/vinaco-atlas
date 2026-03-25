@@ -25,6 +25,8 @@ export async function createApp(options: { serveStatic?: boolean; webDistPath?: 
     storageManagerInstance = new StorageManager('~/.code-atlas/registry.json');
   }
 
+  app.locals.storageManager = storageManagerInstance;
+
   app.use('/api/repos', reposRouter);
   app.use('/api/graph', graphRouter);
   app.use('/api/query', queryRouter);

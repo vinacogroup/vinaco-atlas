@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { apiService } from '../../services/api';
 import { Repo } from '../../types/graph';
 
@@ -13,20 +13,29 @@ export function RepoSelector({ onSelect }: RepoSelectorProps) {
   const [repos, setRepos] = useState<Repo[]>([]);
   const [selected, setSelected] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
 
   useEffect(() => {
+    let cancelled = false;
     apiService
       .getRepos()
       .then(data => {
+        if (cancelled) return;
         setRepos(data.repos || []);
         if (data.repos && data.repos.length > 0) {
           setSelected(data.repos[0].id);
-          onSelect(data.repos[0]);
+          onSelectRef.current(data.repos[0]);
         }
       })
       .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [onSelect]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const value = e.target.value;

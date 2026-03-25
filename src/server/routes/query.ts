@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { StorageManager } from '../../graph/storage/StorageManager.js';
+import { getAppStorageManager } from '../storage-manager-access.js';
 import { escapeCypherString } from '../../utils/cypher-utils.js';
 
 export const queryRouter = Router();
@@ -12,8 +12,13 @@ queryRouter.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Query and repoId are required' });
     }
     
-    const storageManager = new StorageManager('~/.code-atlas/registry.json');
-    const storage = await storageManager.getStorage(repoId);
+    const storageManager = getAppStorageManager(req);
+    const repos = await storageManager.listRepos();
+    const repo = repos.find((r) => r.id === repoId);
+    if (!repo) {
+      return res.status(404).json({ error: `Repository not found: ${repoId}` });
+    }
+    const storage = await storageManager.getStorage(repo.path);
     
     const safeQuery = escapeCypherString(query);
     
