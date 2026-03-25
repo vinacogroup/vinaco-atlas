@@ -24,7 +24,7 @@ export async function serveCommand(options: ServeOptions) {
   console.log(`📁 Web directory: ${webDir}`);
   
   const webDistPath = path.join(webDir, 'dist');
-  const app = createApp({ serveStatic: true, webDistPath });
+  const app = await createApp({ serveStatic: true, webDistPath });
   
   const server = app.listen(PORT, async () => {
     console.log(`✅ Server running on http://localhost:${PORT}`);

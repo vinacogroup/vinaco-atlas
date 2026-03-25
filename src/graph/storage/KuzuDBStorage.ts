@@ -13,13 +13,32 @@ export class KuzuDBStorage {
     try {
       const kuzuModule = await import('kuzu');
       const kuzu: any = kuzuModule.default || kuzuModule;
-      
-      this.db = new (kuzu.Database)(this.dbPath);
+
+      const dbFile = this.dbPath + '.db';
+      // Initialize database with memory constraints to prevent mmap errors
+      this.db = new (kuzu.Database)(dbFile, {
+        buffer_pool_size: 2 * 1024 * 1024 * 1024, // 2GB buffer pool instead of default
+      });
       this.conn = new (kuzu.Connection)(this.db);
 
       await this.createSchema();
     } catch (error: any) {
-      throw new Error(`Failed to initialize KuzuDB: ${error.message}`);
+      console.error(`Failed to initialize KuzuDB: ${error.message}`);
+      // Attempt to create with smaller buffer size if the initial attempt fails
+      try {
+        const kuzuModule = await import('kuzu');
+        const kuzu: any = kuzuModule.default || kuzuModule;
+
+        const dbFile = this.dbPath + '.db';
+        this.db = new (kuzu.Database)(dbFile, {
+          buffer_pool_size: 512 * 1024 * 1024, // 512MB buffer pool as fallback
+        });
+        this.conn = new (kuzu.Connection)(this.db);
+
+        await this.createSchema();
+      } catch (fallbackError: any) {
+        throw new Error(`Failed to initialize KuzuDB with fallback settings: ${fallbackError.message}`);
+      }
     }
   }
 
@@ -163,16 +182,51 @@ export class KuzuDBStorage {
     }
   }
 
-  async query(cypher: string): Promise<{ rows: any[] }> {
+  async query(cypher: string, params: any[] = []): Promise<{ rows: any[] }> {
     try {
       const result = await this.conn.query(cypher);
+
+      // Modern KuzuDB returns a result object that can be iterated asynchronously
+      // Handle different possible result formats based on Kuzu version
       const rows: any[] = [];
-      
-      while (result.hasNext()) {
-        const row = await result.getNext();
-        rows.push(row);
+
+      // Method 1: Async iteration (most modern approach)
+      if (typeof result[Symbol.asyncIterator] === 'function') {
+        for await (const row of result) {
+          rows.push(row);
+        }
       }
-      
+      // Method 2: Legacy getNext approach
+      else if (typeof result.getNext === 'function') {
+        let row;
+        while ((row = result.getNext()) !== null) {
+          rows.push(row);
+        }
+      }
+      // Method 3: Direct array access (if the result is already an array)
+      else if (Array.isArray(result)) {
+        rows.push(...result);
+      }
+      // Method 4: toArray method (if available)
+      else if (typeof result.toArray === 'function') {
+        const resultRows = await result.toArray();
+        rows.push(...resultRows);
+      }
+      // Method 5: Sync iteration (for compatibility)
+      else {
+        // As a fallback, try to iterate synchronously
+        try {
+          const tempRows = await Promise.resolve(result);
+          if (Array.isArray(tempRows)) {
+            rows.push(...tempRows);
+          } else {
+            console.warn('Unexpected result format from KuzuDB query:', typeof result);
+          }
+        } catch (e) {
+          console.warn('Could not process query result:', e);
+        }
+      }
+
       return { rows };
     } catch (error: any) {
       throw new Error(`Query failed: ${error.message}`);
@@ -182,13 +236,24 @@ export class KuzuDBStorage {
   async close() {
     try {
       if (this.conn) {
-        await this.conn.close();
+        // Use try-catch for each close operation separately
+        try {
+          await this.conn.close();
+        } catch (connError) {
+          console.warn(`Failed to close connection:`, connError);
+        }
+        this.conn = null;
       }
       if (this.db) {
-        await this.db.close();
+        try {
+          await this.db.close();
+        } catch (dbError) {
+          console.warn(`Failed to close database:`, dbError);
+        }
+        this.db = null;
       }
     } catch (error: any) {
-      console.warn(`Failed to close database: ${error.message}`);
+      console.warn(`Unexpected error during close: ${error.message}`);
     }
   }
 

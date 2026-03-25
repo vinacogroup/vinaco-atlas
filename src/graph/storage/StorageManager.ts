@@ -23,14 +23,34 @@ export class StorageManager {
 
   async getStorage(repoPath: string): Promise<KuzuDBStorage> {
     if (this.storageMap.has(repoPath)) {
-      return this.storageMap.get(repoPath)!;
+      const storage = this.storageMap.get(repoPath)!;
+      // Test if storage is still accessible
+      try {
+        await storage.query("RETURN 1 LIMIT 1");
+        return storage;
+      } catch (error) {
+        console.log(`Storage for ${repoPath} is no longer accessible, recreating...`);
+        // Remove the bad storage and create a new one
+        try {
+          await storage.close(); // Close the problematic storage
+        } catch (closeError) {
+          console.warn(`Failed to close problematic storage for ${repoPath}:`, closeError);
+        }
+        this.storageMap.delete(repoPath);
+      }
     }
 
     const storagePath = this.getStoragePath(repoPath);
+    console.log(`StorageManager: getting storage for path: ${repoPath}, storagePath: ${storagePath}`);
     await this.ensureDirectoryExists(storagePath);
-    
+
     const storage = new KuzuDBStorage(storagePath);
-    await storage.initialize();
+    try {
+      await storage.initialize();
+    } catch (initError) {
+      console.error(`Failed to initialize storage for ${repoPath}:`, initError);
+      throw initError;
+    }
 
     this.storageMap.set(repoPath, storage);
     return storage;
@@ -103,5 +123,36 @@ export class StorageManager {
 
   private getRepoName(repoPath: string): string {
     return repoPath.replace(/[\/\\]/g, '_');
+  }
+
+  async closeStorage(repoPath: string) {
+    if (this.storageMap.has(repoPath)) {
+      const storage = this.storageMap.get(repoPath)!;
+      try {
+        await storage.close();
+      } catch (error) {
+        console.warn(`Failed to close storage for ${repoPath}:`, error);
+      } finally {
+        this.storageMap.delete(repoPath);
+      }
+    }
+  }
+
+  async closeAll() {
+    for (const [repoPath, storage] of this.storageMap.entries()) {
+      try {
+        await storage.close();
+      } catch (error) {
+        console.warn(`Failed to close storage for ${repoPath}:`, error);
+      }
+    }
+    this.storageMap.clear();
+  }
+
+  // Clean up unused storage instances periodically
+  async cleanupUnusedStorages(keepAliveThresholdMs: number = 30 * 60 * 1000) { // 30 minutes default
+    // Since we don't track access times in the current implementation,
+    // this is a placeholder for future enhancement
+    console.log(`StorageManager: Running cleanup, currently managing ${this.storageMap.size} storages`);
   }
 }
