@@ -1,42 +1,25 @@
-import { Router } from 'express';
+import { Router } from "express";
+import { EventLogger } from "../../analytics/EventLogger.js";
 
 export const analyticsRouter = Router();
+const eventLogger = new EventLogger();
 
-analyticsRouter.get('/', async (req, res) => {
+analyticsRouter.get("/", async (req, res) => {
   try {
-    const period = (req.query.period as string) || 'week';
-    
-    const days = period === 'day' ? 1 : period === 'week' ? 7 : 30;
-    const daily = [];
-    
-    for (let i = days - 1; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const dateStr = date.toISOString().split('T')[0];
-      daily.push({
-        date: dateStr,
-        queries: Math.floor(Math.random() * 30) + 10,
-        tokensSaved: Math.floor(Math.random() * 20000) + 5000,
-      });
-    }
-    
-    const totalQueries = daily.reduce((sum, d) => sum + d.queries, 0);
-    const totalTokensSaved = daily.reduce((sum, d) => sum + d.tokensSaved, 0);
-    
+    const period = (req.query.period as string) || "week";
+    const validPeriods = ["day", "week", "month"];
+    const normalizedPeriod = validPeriods.includes(period) ? period : "week";
+
+    const analytics = await eventLogger.aggregate(
+      normalizedPeriod as "day" | "week" | "month",
+    );
+
     res.json({
-      period,
-      totalQueries,
-      totalTokensSaved,
-      daily,
-      byIntent: {
-        EXPLORATION: Math.floor(totalQueries * 0.5),
-        DEBUG: Math.floor(totalQueries * 0.25),
-        REFACTOR: Math.floor(totalQueries * 0.15),
-        FEATURE_DEVELOPMENT: Math.floor(totalQueries * 0.1),
-      },
+      period: normalizedPeriod,
+      ...analytics,
     });
   } catch (error) {
-    console.error('Error fetching analytics:', error);
-    res.status(500).json({ error: 'Failed to fetch analytics' });
+    console.error("Error fetching analytics:", error);
+    res.status(500).json({ error: "Failed to fetch analytics" });
   }
 });
