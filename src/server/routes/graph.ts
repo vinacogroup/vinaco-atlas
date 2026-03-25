@@ -73,6 +73,66 @@ function mapEdgeRow(row: Record<string, unknown>): {
   };
 }
 
+function pickScalar(row: Record<string, unknown>, ...keys: string[]): string {
+  for (const k of keys) {
+    const v = row[k];
+    if (v !== undefined && v !== null) return String(v);
+  }
+  return "";
+}
+
+/**
+ * Build nodes + edges from the same traversal so endpoint ids always exist in `nodes`.
+ * Two independent LIMIT queries (nodes vs edges) often disjoint sets → frontend drops all links.
+ */
+type GraphNodeDto = NonNullable<ReturnType<typeof mapGraphNodeRow>>;
+
+function graphFromSubgraphRows(rows: Record<string, unknown>[]): {
+  nodes: GraphNodeDto[];
+  edges: { source: string; target: string; type: string }[];
+} {
+  const nodeMap = new Map<string, GraphNodeDto>();
+  const edges: { source: string; target: string; type: string }[] = [];
+
+  for (const r of rows) {
+    const rawA = r.a ?? r.A;
+    const rawB = r.b ?? r.B;
+    if (!rawA || !rawB || typeof rawA !== "object" || typeof rawB !== "object")
+      continue;
+    const nA = mapGraphNodeRow({ n: rawA as Record<string, unknown> });
+    const nB = mapGraphNodeRow({ n: rawB as Record<string, unknown> });
+    const relType = pickScalar(r, "relType", "RELTYPE", "type", "TYPE");
+    if (!nA || !nB) continue;
+    nodeMap.set(nA.id, nA);
+    nodeMap.set(nB.id, nB);
+    edges.push({ source: nA.id, target: nB.id, type: relType || "REL" });
+  }
+
+  return { nodes: Array.from(nodeMap.values()), edges };
+}
+
+function applyNodeTypeFilter(
+  nodes: GraphNodeDto[],
+  edges: { source: string; target: string; type: string }[],
+  nodeTypesParam: unknown,
+): {
+  nodes: GraphNodeDto[];
+  edges: { source: string; target: string; type: string }[];
+} {
+  const raw =
+    typeof nodeTypesParam === "string"
+      ? nodeTypesParam.split(",").map((s) => s.trim()).filter(Boolean)
+      : [];
+  if (raw.length === 0) return { nodes, edges };
+  const allowed = new Set(raw);
+  const nextNodes = nodes.filter((n) => allowed.has(n.type));
+  const ids = new Set(nextNodes.map((n) => n.id));
+  const nextEdges = edges.filter(
+    (e) => ids.has(e.source) && ids.has(e.target),
+  );
+  return { nodes: nextNodes, edges: nextEdges };
+}
+
 // Health check endpoint
 graphRouter.get("/health", async (req, res) => {
   try {
@@ -97,47 +157,72 @@ graphRouter.get("/:repoId", async (req, res) => {
     }
 
     const maxNodes = Math.min(limit ? parseInt(limit as string) : 1000, 10000); // Cap at 10,000 to prevent memory issues
+    const edgeCap = Math.min(Math.max(maxNodes * 2, 500), 15000);
 
     let storage;
     try {
       storage = await storageManager.getStorage(repo.path);
 
-      // Files + symbols — edges (e.g. CONTAINS_REL) reference File ids; symbols-only would break d3.forceLink.
-      let nodesResult;
+      let nodes: GraphNodeDto[] = [];
+      let edges: { source: string; target: string; type: string }[] = [];
+
       try {
-        nodesResult = await storage.query(
-          `MATCH (n) WHERE n:File OR n:Symbol RETURN n LIMIT ${maxNodes}`,
+        // Kuzu does not support Neo4j-style `n:Label` in WHERE; use LABEL() if filtering.
+        // Schema is only File + Symbol — unrestricted MATCH crosses those rel tables.
+        const subgraphResult = await storage.query(
+          `MATCH (a)-[r]->(b) RETURN a, b, LABEL(r) AS relType LIMIT ${edgeCap}`,
         );
-      } catch (nodesError: any) {
-        console.error("Error querying nodes:", nodesError.message);
+        const built = graphFromSubgraphRows(
+          (subgraphResult?.rows || []) as Record<string, unknown>[],
+        );
+        nodes = built.nodes;
+        edges = built.edges;
+      } catch (subErr: any) {
+        console.warn("Subgraph graph query failed:", subErr.message);
+      }
+
+      if (edges.length === 0) {
+        let nodesResult;
         try {
           nodesResult = await storage.query(
-            `MATCH (s:Symbol) RETURN s LIMIT ${maxNodes}`,
+            `MATCH (n) RETURN n LIMIT ${maxNodes}`,
           );
-        } catch (fallbackError: any) {
-          console.error("Fallback query also failed:", fallbackError.message);
-          throw new Error(`Failed to query nodes: ${fallbackError.message}`);
+        } catch (nodesError: any) {
+          console.error("Error querying nodes:", nodesError.message);
+          try {
+            nodesResult = await storage.query(
+              `MATCH (s:Symbol) RETURN s LIMIT ${maxNodes}`,
+            );
+          } catch (fallbackError: any) {
+            console.error("Fallback query also failed:", fallbackError.message);
+            throw new Error(`Failed to query nodes: ${fallbackError.message}`);
+          }
+        }
+        nodes = (nodesResult?.rows || [])
+          .map((row: Record<string, unknown>) => mapGraphNodeRow(row))
+          .filter((n): n is NonNullable<typeof n> => n !== null);
+        try {
+          const edgesResult = await storage.query(
+            `MATCH (a)-[r]->(b) RETURN a.id AS source, b.id AS target, LABEL(r) AS type LIMIT ${edgeCap}`,
+          );
+          edges = (edgesResult?.rows || [])
+            .map((row: Record<string, unknown>) => mapEdgeRow(row))
+            .filter(
+              (e): e is { source: string; target: string; type?: string } =>
+                Boolean(e.source && e.target),
+            ) as { source: string; target: string; type: string }[];
+          edges = edges.map((e) => ({
+            source: e.source,
+            target: e.target,
+            type: e.type ?? "",
+          }));
+        } catch (e: any) {
+          console.warn("Failed to query edges:", e.message);
         }
       }
 
-      const nodes = (nodesResult?.rows || [])
-        .map((row: Record<string, unknown>) => mapGraphNodeRow(row))
-        .filter((n): n is NonNullable<typeof n> => n !== null);
-
-      let edges: any[] = [];
-      try {
-        // Kuzu uses LABEL(rel), not Neo4j's type(rel). See https://docs.kuzudb.com/cypher/expressions/node-rel-functions
-        const edgesResult = await storage.query(
-          `MATCH (a)-[r]->(b) RETURN a.id AS source, b.id AS target, LABEL(r) AS type LIMIT ${maxNodes}`,
-        );
-        edges = (edgesResult?.rows || [])
-          .map((row: Record<string, unknown>) => mapEdgeRow(row))
-          .filter((e) => e.source && e.target);
-      } catch (e: any) {
-        console.warn("Failed to query edges:", e.message);
-      }
-
-      return res.json({ nodes, edges });
+      const filtered = applyNodeTypeFilter(nodes, edges, nodeTypes);
+      return res.json({ nodes: filtered.nodes, edges: filtered.edges });
     } catch (storageError: any) {
       console.error(
         "Storage error - returning mock data:",

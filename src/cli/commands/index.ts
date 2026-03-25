@@ -5,8 +5,9 @@ import { SymbolExtractor } from "../../parser/SymbolExtractor.js";
 import { GraphBuilder } from "../../graph/GraphBuilder.js";
 import { StorageManager } from "../../graph/storage/StorageManager.js";
 import { startMCPServer } from "../../mcp/server.js";
-export { initCommand } from './init.js';
-export { serveCommand } from './serve.js';
+export { initCommand } from "./init.js";
+export { serveCommand } from "./serve.js";
+export { resetCommand } from "./reset.js";
 
 export async function analyzeCommand(path: string, options: any) {
   console.log(`🔍 Analyzing ${path}...`);
@@ -23,7 +24,7 @@ export async function analyzeCommand(path: string, options: any) {
     try {
       const sourceCode = await fs.readFile(filePath, "utf-8");
       const trees = parser.parseMultiple(sourceCode, filePath);
-      
+
       if (trees.length === 0) continue;
 
       let allSymbols: any[] = [];
@@ -31,9 +32,15 @@ export async function analyzeCommand(path: string, options: any) {
       let allExports: any[] = [];
 
       for (const tree of trees) {
-        allSymbols = allSymbols.concat(extractor.extractSymbols(tree, filePath));
-        allImports = allImports.concat(extractor.extractImports(tree, filePath));
-        allExports = allExports.concat(extractor.extractExports(tree, filePath));
+        allSymbols = allSymbols.concat(
+          extractor.extractSymbols(tree, filePath),
+        );
+        allImports = allImports.concat(
+          extractor.extractImports(tree, filePath),
+        );
+        allExports = allExports.concat(
+          extractor.extractExports(tree, filePath),
+        );
       }
 
       parsedFiles.push({
@@ -66,13 +73,15 @@ export async function analyzeCommand(path: string, options: any) {
 export async function listCommand() {
   const storageManager = new StorageManager("~/.code-atlas/registry.json");
   const repos = await storageManager.listRepos();
-  
-  console.log('📋 Indexed repositories:');
+
+  console.log("📋 Indexed repositories:");
   if (repos.length === 0) {
-    console.log('No repositories indexed yet.');
+    console.log("No repositories indexed yet.");
   } else {
     for (const repo of repos) {
-      console.log(`- ${repo.name} (${repo.symbolCount} symbols, ${repo.fileCount} files)`);
+      console.log(
+        `- ${repo.name} (${repo.symbolCount} symbols, ${repo.fileCount} files)`,
+      );
     }
   }
 }
