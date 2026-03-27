@@ -67,6 +67,7 @@ export async function policyExecuteTool(params: {
           sessionId: params.sessionId,
           taskId: params.taskId,
           intent: detectedIntent,
+          origin: "mcp_policy",
         } as any);
         seedSymbolName = result?.results?.[0]?.name;
         steps.push({

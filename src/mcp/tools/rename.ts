@@ -36,10 +36,12 @@ export async function renameTool(params: {
         intent: params.intent,
         repoId: params.repo,
         success: false,
+        phase: "error",
         durationMs: duration,
         sessionId: params.sessionId,
         taskId: params.taskId,
         endState: params.endState,
+        source: "mcp",
         errorType: "symbol_not_found",
         errorMessage: "Symbol not found",
       });
@@ -68,6 +70,8 @@ export async function renameTool(params: {
       repoId: params.repo,
       tokensSaved: filesAffected.size * 50,
       success: true,
+      phase: "success",
+
       durationMs: duration,
       sessionId: params.sessionId,
       taskId: params.taskId,

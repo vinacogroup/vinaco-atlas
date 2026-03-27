@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { EventLogger } from "../../analytics/EventLogger.js";
-import { MCPRequestLogEntry } from "../../analytics/types.js";
-import { getActiveMCPClientCount } from "../../mcp/presence.js";
+import { MCPRequestLogEntry, QueryOrigin } from "../../analytics/types.js";
+import { getActiveMCPClients } from "../../mcp/presence.js";
 import { getRealtimeWSMetrics } from "../ws/realtime-logs-ws.js";
 
 export const realtimeLogsRouter = Router();
@@ -29,6 +29,7 @@ type PersistedAnalyticsLogEvent = {
   requestId?: string;
   phase?: "received" | "success" | "error";
   source?: "mcp" | "api" | "cli" | "ws-sync";
+  origin?: QueryOrigin;
 };
 
 function normalizeFilters(query: Record<string, unknown>): RealtimeLogFilters {
@@ -77,6 +78,8 @@ function mapAnalyticsEventToRealtimeLog(
     intent: event.intent,
     endState: event.endState,
     errorMessage: event.errorMessage,
+    source: event.source,
+    origin: event.origin,
   };
 }
 
@@ -124,13 +127,14 @@ realtimeLogsRouter.get("/", async (req, res) => {
 });
 
 realtimeLogsRouter.get("/metrics", async (_req, res) => {
-  const mcpConnectedClients = await getActiveMCPClientCount();
+  const activeMCPClients = await getActiveMCPClients();
   const wsMetrics = getRealtimeWSMetrics();
 
   res.json({
     websocket: wsMetrics,
     mcp: {
-      connectedClients: mcpConnectedClients,
+      connectedClients: activeMCPClients.length,
+      activeClients: activeMCPClients,
     },
   });
 });

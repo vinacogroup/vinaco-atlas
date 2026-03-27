@@ -42,6 +42,7 @@ function normalizedLine(entry: MCPRequestLogEntry): string {
     `[${level}]`,
     `[phase=${entry.phase || entry.status}]`,
     `[src=${entry.source || "mcp"}]`,
+    `[origin=${entry.origin || "unknown"}]`,
     entry.tool,
     `req=${entry.requestId || "-"}`,
     `session=${entry.sessionId || "-"}`,
@@ -105,69 +106,77 @@ export function RealtimeLogsPanel() {
 
     setStreamStatus("connecting");
 
-    try {
-      socket = new WebSocket(apiService.createRealtimeLogsWebSocketUrl(params));
+    const connectTimer = window.setTimeout(() => {
+      if (disposed) {
+        return;
+      }
 
-      socket.onopen = () => {
-        if (!disposed) {
-          setStreamStatus("live");
-        }
-      };
+      try {
+        socket = new WebSocket(
+          apiService.createRealtimeLogsWebSocketUrl(params),
+        );
 
-      socket.onmessage = (event) => {
-        if (disposed) {
-          return;
-        }
+        socket.onopen = () => {
+          if (!disposed) {
+            setStreamStatus("live");
+          }
+        };
 
-        try {
-          const payload = JSON.parse(event.data) as WebSocketPayload;
-          if (payload.type === "snapshot" && payload.logs) {
-            setLogs(payload.logs.slice(0, 500));
-            setBuffered([]);
+        socket.onmessage = (event) => {
+          if (disposed) {
             return;
           }
 
-          if (payload.type === "log" && payload.entry) {
-            if (paused) {
-              setBuffered((current) =>
-                [payload.entry!, ...current].slice(0, 500),
-              );
-            } else {
-              setLogs((current) => [payload.entry!, ...current].slice(0, 500));
+          try {
+            const payload = JSON.parse(event.data) as WebSocketPayload;
+            if (payload.type === "snapshot" && payload.logs) {
+              setLogs(payload.logs.slice(0, 500));
+              setBuffered([]);
+              return;
             }
+
+            if (payload.type === "log" && payload.entry) {
+              if (paused) {
+                setBuffered((current) =>
+                  [payload.entry!, ...current].slice(0, 500),
+                );
+              } else {
+                setLogs((current) =>
+                  [payload.entry!, ...current].slice(0, 500),
+                );
+              }
+            }
+          } catch {
+            return;
           }
-        } catch {
-          return;
-        }
-      };
+        };
 
-      socket.onerror = () => {
+        socket.onerror = () => {
+          if (!disposed) {
+            setStreamStatus("offline");
+          }
+        };
+
+        socket.onclose = () => {
+          if (!disposed) {
+            setStreamStatus("offline");
+          }
+        };
+      } catch {
         if (!disposed) {
           setStreamStatus("offline");
         }
-      };
-
-      socket.onclose = () => {
-        if (!disposed) {
-          setStreamStatus("offline");
-        }
-      };
-    } catch {
-      setStreamStatus("offline");
-    }
+      }
+    }, 180);
 
     return () => {
       disposed = true;
-      socket?.close();
+      window.clearTimeout(connectTimer);
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.close(1000, "ui-state-change");
+      }
     };
-  }, [
-    toolFilter,
-    statusFilter,
-    sessionFilter,
-    repoFilter,
-    paused,
-    includeHistory,
-  ]);
+  }, [toolFilter, statusFilter, sessionFilter, repoFilter, includeHistory]);
 
   const terminalLines = useMemo(
     () => logs.slice(0, 300).map(normalizedLine),

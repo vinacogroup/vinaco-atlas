@@ -24,10 +24,12 @@ export async function listReposTool(
       intent: params.intent,
       repoId: params.repo,
       success: true,
+      phase: "success",
       durationMs: duration,
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
       resultCount: repos.length,
     });
 
@@ -41,10 +43,12 @@ export async function listReposTool(
       intent: params.intent,
       repoId: params.repo,
       success: false,
+      phase: "error",
       durationMs: duration,
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
       errorType: "list_repos_error",
       errorMessage: error.message,
     });

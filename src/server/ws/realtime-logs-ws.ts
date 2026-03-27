@@ -62,7 +62,12 @@ function sendJson(ws: WebSocket, payload: unknown) {
   if (ws.readyState !== WebSocket.OPEN) {
     return;
   }
-  ws.send(JSON.stringify(payload));
+
+  try {
+    ws.send(JSON.stringify(payload));
+  } catch {
+    return;
+  }
 }
 
 function toEntryKey(entry: MCPRequestLogEntry): string {
@@ -116,6 +121,8 @@ async function syncAndBroadcastFromPersistence() {
           intent: event.intent,
           endState: event.endState,
           errorMessage: event.errorMessage,
+          source: event.source,
+          origin: event.origin,
         };
       });
 
@@ -164,8 +171,14 @@ function startHeartbeat() {
 
   heartbeatTimer = setInterval(() => {
     clients.forEach((client) => {
-      if (client.ws.readyState === WebSocket.OPEN) {
+      if (client.ws.readyState !== WebSocket.OPEN) {
+        return;
+      }
+
+      try {
         client.ws.ping();
+      } catch {
+        removeClient(client);
       }
     });
   }, 30000);

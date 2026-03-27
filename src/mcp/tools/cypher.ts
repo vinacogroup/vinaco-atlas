@@ -28,10 +28,12 @@ export async function cypherTool(params: {
       repoId: params.repo,
       tokensSaved: (result.rows?.length || 0) * 5,
       success: true,
+      phase: "success",
       durationMs: duration,
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
       resultCount: result.rows?.length || 0,
     });
 
@@ -47,10 +49,12 @@ export async function cypherTool(params: {
       intent: params.intent,
       repoId: params.repo,
       success: false,
+      phase: "error",
       durationMs: duration,
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
       errorType: "cypher_execution_error",
       errorMessage: error.message,
     });

@@ -125,6 +125,13 @@ export interface ToolPerformanceSummary {
 
 export type MCPRequestLifecycleStatus = "received" | "success" | "error";
 
+export type QueryOrigin =
+  | "mcp_direct"
+  | "mcp_policy"
+  | "web_api"
+  | "test"
+  | "unknown";
+
 export interface MCPRequestLogEntry {
   timestamp: string;
   requestId: string;
@@ -139,6 +146,7 @@ export interface MCPRequestLogEntry {
   errorMessage?: string;
   phase?: "received" | "success" | "error";
   source?: "mcp" | "api" | "cli" | "ws-sync";
+  origin?: QueryOrigin;
 }
 
 export interface RealtimeLogMetrics {
@@ -154,6 +162,10 @@ export interface RealtimeLogMetrics {
   };
   mcp: {
     connectedClients: number;
+    activeClients: Array<{
+      clientId: string;
+      lastSeenAt: string;
+    }>;
   };
 }
 

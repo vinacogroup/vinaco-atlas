@@ -3,6 +3,7 @@ import { sessionMemory } from "../../context/session/SessionMemory.js";
 import { HybridQueryEngine } from "../../query/HybridQueryEngine.js";
 import { StorageManager } from "../../graph/storage/StorageManager.js";
 import { EventLogger } from "../../analytics/EventLogger.js";
+import { QueryOrigin } from "../../analytics/types.js";
 
 const eventLogger = new EventLogger();
 
@@ -13,8 +14,10 @@ export async function queryTool(params: {
   sessionId?: string;
   taskId?: string;
   endState?: "resolved" | "unresolved";
+  origin?: QueryOrigin;
 }) {
   const startTime = Date.now();
+  const origin = params.origin || "mcp_direct";
 
   if (!params.query || typeof params.query !== "string") {
     const duration = Date.now() - startTime;
@@ -28,6 +31,7 @@ export async function queryTool(params: {
       taskId: params.taskId,
       endState: params.endState,
       source: "mcp",
+      origin,
     });
     return {
       error: "Query parameter is required and must be a string",
@@ -51,6 +55,7 @@ export async function queryTool(params: {
       taskId: params.taskId,
       endState: params.endState,
       source: "mcp",
+      origin,
     });
     return {
       error: "Limit must be a number between 1 and 100",
@@ -104,6 +109,7 @@ export async function queryTool(params: {
       taskId: params.taskId,
       endState: params.endState,
       source: "mcp",
+      origin,
       resultCount: nodes.length,
       expansionDepth: 3,
     });
@@ -134,6 +140,7 @@ export async function queryTool(params: {
       taskId: params.taskId,
       endState: params.endState,
       source: "mcp",
+      origin,
       errorType: "query_execution_error",
       errorMessage: error.message,
     });

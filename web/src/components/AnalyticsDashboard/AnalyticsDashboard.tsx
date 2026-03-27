@@ -98,6 +98,9 @@ export function AnalyticsDashboard({ repoId }: AnalyticsDashboardProps) {
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [mcpConnectedClients, setMcpConnectedClients] = useState(0);
+  const [activeMcpClients, setActiveMcpClients] = useState<
+    Array<{ clientId: string; lastSeenAt: string }>
+  >([]);
 
   useEffect(() => {
     setLoading(true);
@@ -116,6 +119,7 @@ export function AnalyticsDashboard({ repoId }: AnalyticsDashboardProps) {
         const metrics = await apiService.getRealtimeLogMetrics();
         if (!disposed) {
           setMcpConnectedClients(metrics.mcp.connectedClients);
+          setActiveMcpClients(metrics.mcp.activeClients || []);
         }
       } catch {
         if (!disposed) {
@@ -219,7 +223,7 @@ export function AnalyticsDashboard({ repoId }: AnalyticsDashboardProps) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         {metricCard(
-          "Composite score",
+          "Leverage score",
           executive?.compositeLeverageScore ?? 0,
           "cyan",
         )}
@@ -233,17 +237,39 @@ export function AnalyticsDashboard({ repoId }: AnalyticsDashboardProps) {
           executive?.tokenEfficiencyGain ?? 0,
           "fuchsia",
         )}
-        {metricCard(
-          "Tasks accelerated %",
-          executive?.tasksAccelerated ?? 0,
-          "amber",
-        )}
+        {metricCard("Task accel %", executive?.tasksAccelerated ?? 0, "amber")}
         {metricCard(
           "Debug MTTR %",
           executive?.debugMttrImprovement ?? 0,
           "indigo",
         )}
         {metricCard("MCP clients connected", mcpConnectedClients, "cyan")}
+      </div>
+
+      <div className="neon-panel p-4">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-cyan-200">
+          Active MCP clients
+        </h4>
+        {activeMcpClients.length === 0 ? (
+          <p className="text-xs text-slate-400">No active clients detected.</p>
+        ) : (
+          <div className="space-y-2">
+            {activeMcpClients.map((client) => (
+              <div
+                key={`${client.clientId}-${client.lastSeenAt}`}
+                className="rounded-md border border-cyan-500/20 bg-neon-elevated/40 px-3 py-2"
+              >
+                <div className="text-xs text-cyan-100">{client.clientId}</div>
+                <div className="text-[11px] text-slate-300">
+                  lastSeen{" "}
+                  {new Date(client.lastSeenAt).toLocaleTimeString("en-GB", {
+                    hour12: false,
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div>

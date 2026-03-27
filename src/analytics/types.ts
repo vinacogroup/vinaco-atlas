@@ -1,5 +1,12 @@
 export type AnalyticsPeriod = "day" | "week" | "month";
 
+export type QueryOrigin =
+  | "mcp_direct"
+  | "mcp_policy"
+  | "web_api"
+  | "test"
+  | "unknown";
+
 export interface AnalyticsEvent {
   timestamp: string;
   tool: string;
@@ -19,6 +26,7 @@ export interface AnalyticsEvent {
   requestId?: string;
   phase?: "received" | "success" | "error";
   source?: "mcp" | "api" | "cli" | "ws-sync";
+  origin?: QueryOrigin;
   runtime?: {
     pid: number;
     host: string;
@@ -39,6 +47,8 @@ export interface MCPRequestLogEntry {
   intent?: string;
   endState?: "resolved" | "unresolved";
   errorMessage?: string;
+  source?: "mcp" | "api" | "cli" | "ws-sync";
+  origin?: QueryOrigin;
 }
 
 export interface LegacyAnalyticsSummary {

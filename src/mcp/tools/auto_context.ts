@@ -27,10 +27,12 @@ export async function autoContextTool(params: {
     await eventLogger.log({
       tool: "auto_context",
       success: false,
+      phase: "error",
       durationMs: duration,
       repoId: params.repo,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
     });
     return { error: "sessionId is required and must be a string" };
   }
@@ -82,10 +84,12 @@ export async function autoContextTool(params: {
       repoId: params.repo,
       tokensSaved: calculateTokensSaved(results, contextPacket.text),
       success: true,
+      phase: "success",
       durationMs: duration,
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
       resultCount: results.length,
       expansionDepth: 2,
     });
@@ -111,10 +115,12 @@ export async function autoContextTool(params: {
       intent: intent?.toString(),
       repoId: params.repo,
       success: false,
+      phase: "error",
       durationMs: duration,
       sessionId: params.sessionId,
       taskId: params.taskId,
       endState: params.endState,
+      source: "mcp",
       errorType: "auto_context_error",
       errorMessage: message,
     });

@@ -27,21 +27,30 @@ describe("MCP Tools", () => {
       const result = await queryTool({
         query: "test",
         sessionId: "test-session",
+        origin: "test",
       });
       expect(result).toHaveProperty("results");
       expect(result).toHaveProperty("count");
     });
 
     it("should validate input parameters", async () => {
-      const result = await queryTool({ query: "" });
+      const result = await queryTool({ query: "", origin: "test" });
       expect(result.error).toBeDefined();
     });
 
     it("should validate limit parameter", async () => {
-      const result = await queryTool({ query: "test", limit: -1 });
+      const result = await queryTool({
+        query: "test",
+        limit: -1,
+        origin: "test",
+      });
       expect(result.error).toBeDefined();
 
-      const result2 = await queryTool({ query: "test", limit: 150 });
+      const result2 = await queryTool({
+        query: "test",
+        limit: 150,
+        origin: "test",
+      });
       expect(result2.error).toBeDefined();
     });
 
@@ -61,6 +70,7 @@ describe("MCP Tools", () => {
       const result = await queryTool({
         query: "test",
         sessionId: "test-session",
+        origin: "test",
       });
       expect(result.error).toBeDefined();
     });

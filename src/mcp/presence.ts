@@ -2,7 +2,7 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 
-interface MCPClientHeartbeatRecord {
+export interface MCPClientHeartbeatRecord {
   clientId: string;
   lastSeenAt: string;
 }
@@ -75,7 +75,9 @@ export async function markMCPClientSeen(clientId: string): Promise<void> {
   await writePresenceRecords(filePath, next);
 }
 
-export async function getActiveMCPClientCount(): Promise<number> {
+export async function getActiveMCPClients(): Promise<
+  MCPClientHeartbeatRecord[]
+> {
   const filePath = getPresenceFilePath();
   await ensurePresenceFile(filePath);
 
@@ -87,5 +89,10 @@ export async function getActiveMCPClientCount(): Promise<number> {
     await writePresenceRecords(filePath, active);
   }
 
+  return active;
+}
+
+export async function getActiveMCPClientCount(): Promise<number> {
+  const active = await getActiveMCPClients();
   return active.length;
 }
